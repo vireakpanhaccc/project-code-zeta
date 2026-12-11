@@ -1,0 +1,50 @@
+/* Quest */
+.quest-intro { padding: clamp(20px, 3vw, 32px); }
+.quest-intro .xp { margin-top: auto; }
+.quest-meter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.quest-rewards, .step-body, .progress-entry, .boss-details, .boss-actions, .win-summary { display: flex; flex-direction: column; }
+.quest-rewards { gap: 10px; }
+.quest-rewards li, .step-after, .copy-row { display: flex; align-items: center; gap: 12px; }
+.quest-rewards li:first-child strong { font: 700 22px/1.2 var(--font-head); }
+.quest-steps, .win-rewards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 24px; }
+.step-card { padding: 0; gap: 0; min-width: 0; }
+.step-card.dashed { box-shadow: none; }
+.step-card[aria-current="step"] { box-shadow: 8px 8px 0 var(--line); }
+.step-strip { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-bottom: 3px solid var(--line); border-radius: 12px 12px 0 0; }
+.step-body { flex: 1; gap: 14px; padding: 18px; overflow-wrap: anywhere; }
+.step-body h2 + p { margin-top: 4px; }
+.step-after { justify-content: center; margin-top: auto; padding: 10px; border: 3px dashed var(--line); border-radius: 10px; font-weight: 700; }
+.step-body > .btn:last-child { margin-top: auto; }
+.log-prompts { margin: 0; padding-left: 20px; }
+.log-prompts li + li { margin-top: 6px; }
+.progress-entry { gap: 10px; margin-top: auto; }
+.copy-row { flex-wrap: wrap; }
+.progress-entry .code, .save-win .code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.boss-card { flex-flow: row wrap; align-items: center; gap: 20px 28px; }
+.boss-icon { transform: rotate(-4deg); box-shadow: 4px 4px 0 var(--line); }
+.boss-details { flex: 2 1 320px; min-width: 0; gap: 8px; }
+.boss-actions { flex: 1 1 230px; min-width: 0; gap: 8px; align-items: flex-start; }
+.boss-actions > .btn { width: 100%; }
+
+/* Level cleared */
+.preview-banner { flex-flow: row wrap; align-items: center; padding: 10px 16px; }
+.preview-banner .tag { align-self: center; }
+.preview-banner .link { margin-left: auto; }
+.win-hero { flex-flow: row wrap; align-items: center; gap: 24px clamp(16px, 4vw, 48px); padding: clamp(20px, 3vw, 40px); }
+.win-burst { width: clamp(160px, 20vw, 250px); max-width: 100%; margin-inline: auto; transform: rotate(-6deg); }
+.win-burst polygon { fill: var(--accent); stroke: currentColor; stroke-width: 4; stroke-linejoin: round; }
+.win-burst text { fill: currentColor; font-weight: 700; }
+.burst-total { font: 52px var(--font-head); }
+.burst-xp { font-size: 20px; letter-spacing: 2px; }
+.burst-label { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; }
+.win-summary { flex: 1 1 400px; min-width: 0; gap: 14px; }
+.win-summary .xp { max-width: 640px; }
+.win-summary .xp-row { flex-wrap: wrap; }
+.win-bar .fill { background: var(--c-ink); border: 0; }
+.skill-reward .fill { background: var(--violet); }
+.skill-reward { gap: 8px; }
+.reward-tile { position: relative; flex-direction: row; align-items: center; gap: 16px; }
+.reward-tile .kicker { margin-bottom: 4px; }
+.new-badge { position: absolute; top: -14px; right: 16px; padding: 3px 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; transform: rotate(4deg); }
+.save-win { box-shadow: 6px 6px 0 var(--accent); }
+.save-win #copy-status:empty { margin-top: -16px; }

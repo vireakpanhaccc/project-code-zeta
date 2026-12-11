@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 0 · How Git moves your work</title>
+<meta name="description" content="Play with Git: edit a file, stage it, commit it and push it, and guess where your changes go before each command runs.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>ζ</text></svg>">
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #131a2e;
+    --line: #26304d;
+    --text: #e7eaf3;
+    --muted: #9aa3bd;
+    --done: #34d399;
+    --active: #a78bfa;
+    --locked: #56617f;
+    --link: #c4b5fd;
+    --file: #fcd34d;
+    --commit: #93c5fd;
+    --bad: #fca5a5;
+    --radius: 14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -200px, #1b2350 0%, var(--bg) 60%) fixed;
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: 230px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 24px 20px 32px; }
+  a { color: var(--link); }
+  .top { display: flex; justify-content: space-between; font-size: .9rem; }
+  .top button { all: unset; cursor: pointer; color: var(--link); text-decoration: underline; }
+  .top button:focus-visible { outline: 2px solid var(--active); outline-offset: 3px; }
+  h1 { font-size: 1.6rem; margin: 14px 0 4px; line-height: 1.25; }
+  .intro { color: var(--muted); margin: 0 0 6px; }
+  .score { font-size: .9rem; color: var(--muted); margin: 0 0 18px; }
+  .score strong { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  .station {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; display: grid; grid-template-columns: 10rem 1fr; gap: 10px; align-items: center;
+    transition: border-color .3s, box-shadow .3s;
+  }
+  .station h2 { font-size: .95rem; margin: 0; }
+  .station h2 small { display: block; color: var(--muted); font-weight: 400; font-size: .78rem; }
+  .station.flash { border-color: var(--active); box-shadow: 0 0 0 3px rgba(167, 139, 250, .3); }
+  .items { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; align-items: center; }
+  .empty { color: var(--locked); font-size: .85rem; }
+  .item { font: 600 .8rem var(--mono); padding: 3px 9px; border-radius: 8px; background: #1b2440; border: 1px solid var(--line); }
+  .item.file { color: var(--file); border-color: rgba(252, 211, 77, .35); }
+  .item.commit { color: var(--commit); border-color: rgba(147, 197, 253, .35); }
+  .item.pop { animation: pop .5s ease; }
+  @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+  .arrow { text-align: center; color: var(--muted); font: .8rem var(--mono); padding: 5px 0; }
+  .pill { font-size: .85rem; padding: 3px 10px; border-radius: 99px; border: 1px solid currentColor; }
+  .pill.now { color: var(--active); }
+  .pill.cleared { color: var(--done); }
+  .pill.building { color: var(--muted); }
+
+  .term {
+    margin-top: 18px; background: #070b16; border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; font: .8rem/1.55 var(--mono); white-space: pre-wrap; word-break: break-word;
+    max-height: 240px; overflow: auto;
+  }
+  .term .cmd { color: var(--text); }
+  .term .out { color: var(--muted); }
+  .term .warn { color: var(--bad); }
+  .term .note { color: var(--file); }
+  .next { margin-top: 18px; font-size: .95rem; color: var(--muted); }
+
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    background: rgba(11, 16, 32, .96); border-top: 1px solid var(--line);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .bar-inner { max-width: 720px; margin: 0 auto; }
+  .feedback { font-size: .9rem; margin: 0 2px 8px; min-height: 1.5em; }
+  .feedback.ok b { color: var(--done); }
+  .feedback.no b { color: var(--bad); }
+  .row { display: grid; gap: 8px; margin-top: 8px; }
+  .row.two { grid-template-columns: 1fr 1fr; }
+  .row.three { grid-template-columns: repeat(3, 1fr); }
+  .bar button {
+    font: 600 .9rem system-ui, sans-serif; color: var(--text); background: #1b2440;
+    border: 1px solid var(--line); border-radius: 10px; padding: 11px 6px; cursor: pointer;
+  }
+  .bar button.git { font-family: var(--mono); font-size: .82rem; }
+  .bar button.choice { border-color: rgba(167, 139, 250, .5); }
+  .bar button:hover, .bar button:focus-visible { border-color: var(--active); outline: none; }
+  .bar button:active { transform: scale(.97); }
+  .question { font-size: .95rem; margin: 0 2px; }
+  .question code { font-family: var(--mono); color: var(--active); }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 480px) {
+    .station { grid-template-columns: 1fr; gap: 6px; }
+    h1 { font-size: 1.35rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .item.pop { animation: none; }
+    .station { transition: none; }
+    .bar button:active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="../map.html">← Skill map</a>
+    <button type="button" id="reset">Start over</button>
+  </div>
+  <h1>Level 0 · How Git moves your work</h1>
+  <p class="intro">Imagine you've just beaten the Level 0 boss. The other three steps are already recorded. Edit <code>docs/progress.js</code> to add the boss line. Before each Git command runs, guess where your changes will end up.</p>
+  <p class="score">Guesses right: <strong id="score">0 / 0</strong></p>
+
+  <section class="station" id="st-working">
+    <h2>Working folder<small>files you changed</small></h2>
+    <div class="items" id="it-working"></div>
+  </section>
+  <div class="arrow">↓ git add</div>
+  <section class="station" id="st-staged">
+    <h2>Staged<small>what the next snapshot will hold</small></h2>
+    <div class="items" id="it-staged"></div>
+  </section>
+  <div class="arrow">↓ git commit</div>
+  <section class="station" id="st-local">
+    <h2>Commits on your Mac<small>saved, not on GitHub yet</small></h2>
+    <div class="items" id="it-local"></div>
+  </section>
+  <div class="arrow">↓ git push</div>
+  <section class="station" id="st-remote">
+    <h2>GitHub<small>commits everyone can see</small></h2>
+    <div class="items" id="it-remote"></div>
+  </section>
+  <div class="arrow">↓ GitHub Pages builds docs/</div>
+  <section class="station" id="st-site">
+    <h2>Live skill map<small>the website</small></h2>
+    <div class="items" id="it-site" aria-live="polite"></div>
+  </section>
+
+  <div class="term" id="term" aria-label="Terminal output"></div>
+
+  <p class="next">When the live map here shows Level 0 as cleared, you know the whole path. Then do it for real with the
+    <a href="https://github.com/vireakpanhaccc/project-code-zeta/tree/main/levels/00-setup">Level 0 checklist</a>.</p>
+</div>
+
+<div class="bar">
+  <div class="bar-inner">
+    <p class="feedback" id="feedback" aria-live="polite">Start by changing a file.</p>
+    <div id="commands">
+      <div class="row two">
+        <button type="button" data-edit="docs/progress.js">✎ Edit docs/progress.js</button>
+        <button type="button" data-edit="LOG.md">✎ Edit LOG.md</button>
+      </div>
+      <div class="row three">
+        <button type="button" class="git" data-cmd="add">git add -A</button>
+        <button type="button" class="git" data-cmd="commit">git commit</button>
+        <button type="button" class="git" data-cmd="push">git push</button>
+      </div>
+    </div>
+    <div id="ask" hidden>
+      <p class="question" id="question"></p>
+      <div class="row two" id="choices"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const PLACES = ["Staged", "Commits on your Mac", "GitHub", "Nothing happens"];
+  const STATION_OF = { "Staged": "st-staged", "Commits on your Mac": "st-local", "GitHub": "st-remote" };
+  const $ = id => document.getElementById(id);
+  const hex = () => Array.from({ length: 7 }, () => "0123456789abcdef"[Math.floor(Math.random() * 16)]).join("");
+
+  let s;
+  function fresh() {
+    const first = { id: hex(), msg: "Start Project Code Zeta", files: [] };
+    s = { working: [], staged: [], local: [], remote: [first], site: "now", right: 0, total: 0, seq: 0, pop: new Set(), timer: null };
+  }
+
+  // ---------- drawing ----------
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  function fill(id, list, empty) {
+    const box = $(id);
+    box.replaceChildren();
+    if (!list.length) { box.appendChild(el("span", "empty", empty)); return; }
+    list.forEach(([key, cls, text]) => box.appendChild(el("span", `item ${cls}${s.pop.has(key) ? " pop" : ""}`, text)));
+  }
+  function draw() {
+    fill("it-working", s.working.map(f => [`w:${f}`, "file", f]), "nothing changed");
+    fill("it-staged", s.staged.map(f => [`s:${f}`, "file", f]), "empty");
+    fill("it-local", s.local.map(c => [`c:${c.id}`, "commit", `${c.id} ${c.msg}`]), "no new commits");
+    fill("it-remote", s.remote.slice(-3).map(c => [`r:${c.id}`, "commit", `${c.id} ${c.msg}`]), "");
+    const site = $("it-site");
+    site.replaceChildren(
+      s.site === "building" ? el("span", "pill building", "Rebuilding…")
+        : s.site === "cleared" ? el("span", "pill cleared", "Level 0: Cleared ✓")
+        : el("span", "pill now", "Level 0: Now")
+    );
+    $("score").textContent = `${s.right} / ${s.total}`;
+    s.pop.clear();
+  }
+  function flash(id) {
+    const st = $(id);
+    if (!st) return;
+    st.classList.add("flash");
+    setTimeout(() => st.classList.remove("flash"), 900);
+  }
+  function term(lines) {
+    const t = $("term");
+    lines.forEach(([cls, text]) => t.appendChild(el("div", cls, text)));
+    t.scrollTop = t.scrollHeight;
+  }
+  function say(html, cls = "") {
+    const f = $("feedback");
+    f.className = `feedback ${cls}`;
+    f.innerHTML = html;
+  }
+
+  // ---------- what each command does ----------
+  const CMD = {
+    add: {
+      text: "git add -A",
+      answer: () => (s.working.length ? "Staged" : "Nothing happens"),
+      run() {
+        term([["cmd", "$ git add -A"]]);
+        if (!s.working.length) return "Nothing was changed, so there is nothing to stage. Edit a file first.";
+        s.working.forEach(f => { if (!s.staged.includes(f)) s.staged.push(f); s.pop.add(`s:${f}`); });
+        s.working = [];
+        term([["out", "(no output: that's normal for git add)"]]);
+        return "<code>git add</code> puts changed files in the staging area: the list of what your next snapshot will hold. Nothing is in history yet.";
+      }
+    },
+    commit: {
+      text: "git commit",
+      answer: () => (s.staged.length ? "Commits on your Mac" : "Nothing happens"),
+      run() {
+        const msg = !s.staged.length ? "Save my work" : s.staged.includes("docs/progress.js") ? "Clear Level 0" : "Add log entry";
+        term([["cmd", `$ git commit -m "${msg}"`]]);
+        if (!s.staged.length) {
+          term([["warn", s.working.length ? 'no changes added to commit (use "git add")' : "nothing to commit, working tree clean"]]);
+          return "Nothing is staged, so there is nothing to commit. Run <code>git add</code> first.";
+        }
+        const c = { id: hex(), msg, files: [...s.staged] };
+        s.local.push(c);
+        s.pop.add(`c:${c.id}`);
+        term([["out", `[main ${c.id}] ${msg}`], ["out", ` ${c.files.length} file${c.files.length > 1 ? "s" : ""} changed`]]);
+        s.staged = [];
+        return "<code>git commit</code> saves everything staged as one snapshot, with a message, in your Mac's history. GitHub doesn't have it yet.";
+      }
+    },
+    push: {
+      text: "git push",
+      answer: () => (s.local.length ? "GitHub" : "Nothing happens"),
+      run() {
+        term([["cmd", "$ git push"]]);
+        if (!s.local.length) {
+          term([["out", "Everything up-to-date"]]);
+          return s.working.length || s.staged.length
+            ? "There are no new commits to push. Your uncommitted changes stay on your Mac until you commit them."
+            : "There are no new commits, so GitHub already has everything.";
+        }
+        const before = s.remote[s.remote.length - 1].id;
+        const pushed = s.local;
+        s.remote.push(...pushed);
+        s.local = [];
+        pushed.forEach(c => s.pop.add(`r:${c.id}`));
+        term([["out", "To github.com/vireakpanhaccc/project-code-zeta.git"], ["out", `   ${before}..${pushed[pushed.length - 1].id}  main -> main`]]);
+        if (s.site !== "cleared" && pushed.some(c => c.files.includes("docs/progress.js"))) {
+          s.site = "building";
+          clearTimeout(s.timer);
+          const seqAtPush = s.seq + 1; // answer() bumps seq right after this returns
+          s.timer = setTimeout(() => {
+            s.site = "cleared";
+            draw();
+            flash("st-site");
+            term([["note", "GitHub Pages: site rebuilt from docs/"]]);
+            // Only replace the message if the learner hasn't done anything since the push.
+            if (s.seq === seqAtPush) {
+              say("<b>Done.</b> GitHub Pages rebuilt the site from <code>docs/</code>, and Level 0 now shows as cleared. That's the whole path.", "ok");
+            }
+          }, 2200);
+          return "<code>git push</code> uploaded your commits to GitHub. They changed <code>docs/</code>, so GitHub Pages is rebuilding the site…";
+        }
+        return "<code>git push</code> uploads your new commits to GitHub. The site only changes when a commit touches a file in <code>docs/</code>, like <code>docs/progress.js</code>.";
+      }
+    }
+  };
+
+  // ---------- predict, then run ----------
+  let pending = null;
+  function ask(key) {
+    pending = key;
+    $("question").innerHTML = `Before <code>${CMD[key].text}</code> runs: where will your changes end up?`;
+    const box = $("choices");
+    box.replaceChildren();
+    PLACES.forEach(p => {
+      const b = el("button", "choice", p);
+      b.type = "button";
+      b.addEventListener("click", () => answer(p));
+      box.appendChild(b);
+    });
+    $("commands").hidden = true;
+    $("ask").hidden = false;
+    box.firstChild.focus();
+  }
+  function answer(guess) {
+    const cmd = CMD[pending];
+    const correct = cmd.answer();
+    const why = cmd.run();
+    s.seq += 1;
+    s.total += 1;
+    const ok = guess === correct;
+    if (ok) s.right += 1;
+    say(`<b>${ok ? "✓ Right." : `✗ It was: ${correct}.`}</b> ${why}`, ok ? "ok" : "no");
+    $("ask").hidden = true;
+    $("commands").hidden = false;
+    draw();
+    if (STATION_OF[correct]) flash(STATION_OF[correct]);
+    pending = null;
+  }
+
+  document.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => {
+    const f = b.dataset.edit;
+    if (!s.working.includes(f)) s.working.push(f);
+    s.pop.add(`w:${f}`);
+    s.seq += 1;
+    term([["note", `✎ you changed ${f}`]]);
+    say(`You changed <code>${f}</code>. Git sees it as modified, but nothing is saved in history yet. Now try a Git command.`);
+    draw();
+    flash("st-working");
+  }));
+  document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => ask(b.dataset.cmd)));
+  $("reset").addEventListener("click", () => {
+    if (s) clearTimeout(s.timer);
+    fresh();
+    $("term").replaceChildren();
+    $("ask").hidden = true;
+    $("commands").hidden = false;
+    say("Start by changing a file.");
+    draw();
+  });
+
+  fresh();
+  draw();
+})();
+</script>
+</body>
+</html>
