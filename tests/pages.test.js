@@ -22,6 +22,14 @@ test('every script parses', () => {
   }
 });
 
+test('the scripts written inside the HTML files parse', () => {
+  for (const f of htmlFiles) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+      assert.doesNotThrow(() => new vm.Script(m[1], { filename: f }), path.relative(DOCS, f));
+    }
+  }
+});
+
 test('every local src and href in the HTML files points to a real file', () => {
   for (const f of htmlFiles) {
     const html = fs.readFileSync(f, 'utf8');

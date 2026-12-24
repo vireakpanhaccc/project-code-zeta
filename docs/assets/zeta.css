@@ -129,6 +129,9 @@ svg { flex: none; }
 .icon-btn:active { transform: translate(3px, 3px); box-shadow: none; }
 .avatar { width: 44px; height: 44px; display: grid; place-items: center; border: 3px solid var(--line); border-radius: 12px; font: 700 20px/1 var(--font-head); }
 .avatar-lg { width: 64px; height: 64px; border-radius: 14px; font-size: 30px; flex: none; }
+/* lessons: the same bar in one row */
+.topbar-slim { flex-wrap: nowrap; padding: 8px 12px; }
+.topbar-slim .brand-name { font-size: 19px; }
 .demo-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; border: 3px dashed var(--line); border-radius: 12px; font-size: 14px; font-weight: 600; }
 
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }

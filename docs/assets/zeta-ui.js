@@ -93,6 +93,21 @@
     });
   }
 
+  // base is the way back to the site root ('' for pages in docs/, '../' for lessons)
+  function brand(base) {
+    return '<a class="brand" href="' + esc(base + link('index.html')) + '"><span class="brand-mark accent" aria-hidden="true">ζ</span><span class="brand-name">Code Zeta</span></a>';
+  }
+
+  // Lessons use a one-row bar, so the lesson itself fits on a phone screen.
+  function lessonBar(base) {
+    var bar = document.getElementById('topbar');
+    if (!bar) return;
+    bar.innerHTML = '<div class="topbar topbar-slim surf">' + brand(base) + '<div class="topbar-end">' +
+      '<a class="link" href="' + esc(base + link('map.html')) + '">' + icon('back', 18) + 'Roadmap</a>' +
+      themeButton() + '</div></div>';
+    wireTheme();
+  }
+
   function topbar(active, s) {
     var questHref = s.current ? link('quest.html', { level: s.current.key }) : link('map.html');
     var nav = [
@@ -105,8 +120,7 @@
     }).join('');
     var streak = s.streak.weeks ? s.streak.weeks + '-week streak' : 'No streak yet';
     var initial = (s.name || '?').trim().charAt(0).toUpperCase();
-    return '<div class="topbar surf">' +
-      '<a class="brand" href="' + esc(link('index.html')) + '"><span class="brand-mark accent" aria-hidden="true">ζ</span><span class="brand-name">Code Zeta</span></a>' +
+    return '<div class="topbar surf">' + brand('') +
       '<nav class="nav" aria-label="Main">' + nav + '</nav>' +
       '<div class="topbar-end">' +
       '<span class="pill orange">' + icon('flame', 18) + esc(streak) + '</span>' +
@@ -165,7 +179,7 @@
   }
 
   window.ZetaUI = {
-    init: init, esc: esc, icon: icon, link: link, refreshDemoExit: refreshDemoExit, ICONS: ICONS,
+    init: init, lessonBar: lessonBar, esc: esc, icon: icon, link: link, refreshDemoExit: refreshDemoExit, ICONS: ICONS,
     loadTicks: loadTicks, saveTicks: saveTicks
   };
 })();
