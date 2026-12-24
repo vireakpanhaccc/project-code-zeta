@@ -12,6 +12,12 @@ function loadLevels() {
   return ctx.window.ZETA_LEVELS;
 }
 
+function loadSeasons() {
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(DOCS, 'levels.js'), 'utf8'), ctx);
+  return ctx.window.ZETA_SEASONS;
+}
+
 // A tiny stand-in for the page: enough for the scripts to fill #topbar, #main, #footer.
 function fakeElement(id) {
   return {
@@ -29,6 +35,7 @@ function fakeElement(id) {
 // options.search is the address query, e.g. '?demo' or '?level=2'.
 // options.progress stands in for docs/progress.js, so the tests never depend on the
 // learner's real progress (default: a fresh start).
+// options.storage is an object that stands in for localStorage.
 function runPage(script, options = {}) {
   const els = {};
   const document = {
@@ -40,7 +47,10 @@ function runPage(script, options = {}) {
     document, console, URLSearchParams, Date, Math, JSON,
     location: { search: options.search || '', pathname: '/project-code-zeta/' + (options.page || 'index.html') },
     history: { replaceState(a, b, url) { ctx.lastUrl = url; } },
-    localStorage: { getItem() { return null; }, setItem() {} }
+    localStorage: {
+      getItem(k) { const v = (options.storage || {})[k]; return v === undefined ? null : v; },
+      setItem(k, v) { if (options.storage) options.storage[k] = String(v); }
+    }
   };
   ctx.window = ctx;
   vm.createContext(ctx);
@@ -72,4 +82,4 @@ function tagProblems(html) {
   return problems;
 }
 
-module.exports = { DOCS, loadLevels, runPage, tagProblems, fakeElement };
+module.exports = { DOCS, loadLevels, loadSeasons, runPage, tagProblems, fakeElement };

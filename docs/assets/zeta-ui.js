@@ -31,7 +31,9 @@
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
     copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
-    sideways: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/>'
+    sideways: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    chevron: '<path d="M6 9l6 6 6-6"/>'
   };
 
   function esc(s) {
@@ -48,6 +50,18 @@
 
   var params = new URLSearchParams(window.location.search);
   var demo = params.has('demo');
+
+  // topic ticks made on this device, until they are added to progress.js
+  var TICKS_KEY = 'zeta-topics';
+  function loadTicks() {
+    try {
+      var o = JSON.parse(localStorage.getItem(TICKS_KEY) || '{}');
+      return o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+    } catch (e) { return {}; }
+  }
+  function saveTicks(ticks) {
+    try { localStorage.setItem(TICKS_KEY, JSON.stringify(ticks)); return true; } catch (e) { return false; }
+  }
 
   // internal links keep demo mode on
   function link(page, query) {
@@ -83,7 +97,7 @@
     var questHref = s.current ? link('quest.html', { level: s.current.key }) : link('map.html');
     var nav = [
       ['home', 'index.html', 'home', 'Home'],
-      ['map', link('map.html'), 'map', 'Skill map'],
+      ['map', link('map.html'), 'map', 'Roadmap'],
       ['quest', questHref, 'flag', 'Quest']
     ].map(function (n) {
       var href = n[0] === 'home' ? link('index.html') : n[1];
@@ -130,7 +144,7 @@
 
   function init(active) {
     var progress = demo ? (window.ZETA_DEMO || {}) : (window.ZETA_PROGRESS || {});
-    var state = C.compute(window.ZETA_LEVELS || [], progress);
+    var state = C.compute(window.ZETA_LEVELS || [], progress, { local: demo ? {} : loadTicks() });
     var bar = document.getElementById('topbar');
     if (bar) {
       bar.innerHTML = topbar(active, state) + (demo ? demoNote() : '');
@@ -141,11 +155,17 @@
     if (state.problems.length && window.console) {
       console.warn('progress.js: these entries were skipped (check level, step and date):', state.problems);
     }
+    if (state.topicProblems.length && window.console) {
+      console.warn('progress.js: these topics were skipped (check the id and date):', state.topicProblems);
+    }
     return {
       state: state, demo: demo, esc: esc, icon: icon, link: link,
       param: function (name) { return params.get(name); }
     };
   }
 
-  window.ZetaUI = { init: init, esc: esc, icon: icon, link: link, refreshDemoExit: refreshDemoExit, ICONS: ICONS };
+  window.ZetaUI = {
+    init: init, esc: esc, icon: icon, link: link, refreshDemoExit: refreshDemoExit, ICONS: ICONS,
+    loadTicks: loadTicks, saveTicks: saveTicks
+  };
 })();

@@ -59,7 +59,15 @@
       '<ol class="list steps" aria-label="Quest steps">' + tiles + '</ol>' +
       '<div class="actions"><a class="btn btn-lg accent" href="' + esc(link('quest.html', { level: L.key })) + '">' +
       (L.xpEarned ? 'Continue quest' : 'Start quest') + icon('arrow', 20, 3) + '</a>' +
-      '<a class="link" href="' + esc(link('map.html', { level: L.key })) + '">See it on the skill map</a></div></section>';
+      '<a class="link" href="' + esc(link('map.html', { level: L.key })) + '">See it on the roadmap</a></div></section>';
+  }
+
+  // ---------- curiosity: the score for optional work ----------
+  function curiosityLine() {
+    var c = S.curiosity;
+    return '<p class="curio pink">✦ ' + (c.done
+      ? '<b>' + c.percent + '% more curious</b> than those who stop at core'
+      : 'Each optional topic makes you ' + C.CURIOUS_STEP + '% more curious.') + '</p>';
   }
 
   // ---------- player ----------
@@ -90,21 +98,26 @@
       '<div style="min-width:0"><p class="small muted">' + esc(S.name) + '</p>' +
       '<h2 id="player-h" class="h2-lg" style="font-size:32px">' + esc(r.name) + '</h2>' +
       '<p class="small muted">Rank ' + (r.index + 1) + ' of ' + C.RANKS.length + '</p></div></div>' +
-      xpBlock + '<ol class="list ranks" aria-label="Ranks">' + ranks + '</ol></section>';
+      xpBlock + '<ol class="list ranks" aria-label="Ranks">' + ranks + '</ol>' + curiosityLine() + '</section>';
   }
 
   // ---------- skill radar ----------
   function radarCard() {
     var order = C.BRANCHES; // Math top, then clockwise
-    var cx = 160, cy = 135, R = 100;
-    function pt(i, r) { var a = (-90 + 60 * i) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+    var cx = 160, cy = 135, R = 88;
+    function angle(i) { return (-90 + 360 / order.length * i) * Math.PI / 180; }
+    function pt(i, r) { return [cx + r * Math.cos(angle(i)), cy + r * Math.sin(angle(i))]; }
     function poly(r) { return order.map(function (_, i) { var p = pt(i, r); return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '); }
     var vals = order.map(function (b) { return S.skills[b] || 0; });
     var shapePts = vals.map(function (v, i) { return pt(i, 4 + v * (R - 4) / 100); });
     var shape = shapePts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
     var axes = order.map(function (_, i) { var p = pt(i, R); return 'M' + cx + ' ' + cy + 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('');
-    var labelPos = [[160, 22, 'middle'], [256, 82, 'start'], [256, 194, 'start'], [160, 254, 'middle'], [64, 194, 'end'], [64, 82, 'end']];
-    var labels = order.map(function (b, i) { var l = labelPos[i]; return '<text class="radar-label" x="' + l[0] + '" y="' + l[1] + '" text-anchor="' + l[2] + '">' + b + '</text>'; }).join('');
+    var labels = order.map(function (b, i) {
+      var p = pt(i, R + 16), side = Math.cos(angle(i));
+      var anchor = Math.abs(side) < 0.3 ? 'middle' : side > 0 ? 'start' : 'end';
+      var y = p[1] + 4 + (Math.sin(angle(i)) > 0.5 ? 6 : 0);
+      return '<text class="radar-label" x="' + p[0].toFixed(0) + '" y="' + y.toFixed(0) + '" text-anchor="' + anchor + '">' + b + '</text>';
+    }).join('');
     var dots = shapePts.map(function (p) { return '<circle class="radar-dot" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.5"/>'; }).join('');
     var best = 0, bestName = '';
     vals.forEach(function (v, i) { if (v > best) { best = v; bestName = order[i]; } });
@@ -181,13 +194,13 @@
     var items = locked.map(function (lv) {
       var req = lv.requiresLevel;
       return '<li class="next-item surf dashed">' + icon('lock', 20) +
-        '<span class="next-text"><span style="font-size:15px;font-weight:700">' + esc(lv.bonus ? 'Side quest' : lvName(lv)) + ' · ' + esc(lv.title) + '</span>' +
+        '<span class="next-text"><span style="font-size:15px;font-weight:700">' + esc(lvName(lv)) + ' · ' + esc(lv.title) + '</span>' +
         '<span class="tiny muted">Locked · Opens after ' + esc(req ? lvName(req) : 'the level before') + '</span></span></li>';
     }).join('');
     return '<section class="card blue col-1" aria-labelledby="next-h" style="gap:14px">' +
       '<h2 id="next-h" class="h2">Up next</h2>' +
       (items ? '<ol class="list next-list">' + items + '</ol>' : '<p>Nothing is locked. Every level is open.</p>') +
-      '<a class="btn surf" style="margin-top:auto" href="' + esc(link('map.html')) + '">Open skill map</a></section>';
+      '<a class="btn surf" style="margin-top:auto" href="' + esc(link('map.html')) + '">Open roadmap</a></section>';
   }
 
   main.innerHTML = welcome() +

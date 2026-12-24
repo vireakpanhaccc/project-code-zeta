@@ -18,6 +18,6 @@
       { level: 0, step: "boss", date: weeksAgo(2, 4) },
       { level: 1, step: "learn", date: weeksAgo(1, 2) }
     ],
-    tasks: { "1-build": 2, "1-topics": 3 }
+    topics: { "basics.git": weeksAgo(4, 1), "llm.tokens": weeksAgo(1, 3), "basics.docker": weeksAgo(2, 2), "llm.agi": weeksAgo(1, 4) }
   };
 })();

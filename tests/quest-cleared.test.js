@@ -14,13 +14,16 @@ function render(page, search = '') {
 
 test('fresh quest starts at Level 0 with the Learn page and a dated progress entry', () => {
   const html = render('quest');
-  assert.match(html, /Level 0 · MLOps branch/);
-  assert.match(html, /<h1[^>]*>Setup<\/h1>/);
+  assert.match(html, /Level 0 · Code branch/);
+  assert.match(html, /<h1[^>]*>Basics<\/h1>/);
   assert.match(html, /Step 1 of 3/);
   assert.match(html, /href="learn\/00-git.html"/);
   assert.match(html, /levels\/00-setup/);
   assert.match(html, /After Learn/);
   assert.match(html, /What surprised you\?/);
+  // the Learn step lists the core topics
+  assert.match(html, /To do: <\/span>What an AI engineer does/);
+  assert.match(html, /href="map\.html\?level=0">See each topic on the roadmap/);
   const today = new Date();
   const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(n => String(n).padStart(2, '0')).join('-');
   assert.ok(html.includes('{ level: 0, step: &quot;learn&quot;, date: &quot;' + date + '&quot; },'));
@@ -29,28 +32,27 @@ test('fresh quest starts at Level 0 with the Learn page and a dated progress ent
 
 test('demo quest shows the remaining reward, Build task ticks and a locked boss', () => {
   const html = render('quest', '?demo');
-  assert.match(html, /Level 1 · Math branch/);
+  assert.match(html, /Level 1 · LLMs branch/);
   assert.match(html, /\+220 XP to go/);
   assert.match(html, /300 XP total · 80 already earned/);
   assert.doesNotMatch(html, /\+300 XP/);
   const current = html.match(/<li[^>]+aria-current="step">([\s\S]*?)<\/div><\/li>/)[1];
   assert.match(current, /2 · Build <span class="now-tag">Now/);
-  assert.match(current, /Done: <\/span>Draw vectors/);
-  assert.match(current, /Done: <\/span>Rotate a square/);
-  assert.match(current, /To do: <\/span>Gradient descent/);
+  assert.match(current, /To do: <\/span>Pick your app&#39;s subject/);
+  assert.match(current, /Build folder<br><code>app<\/code>/);
   assert.match(current, /level: 1, step: &quot;build&quot;/);
   assert.match(html, /After Build/);
   assert.match(html, /5 questions, pass with 4/);
-  assert.match(html, /Your notebook runs top to bottom/);
+  assert.match(html, /remembers what you said two messages ago/);
   assert.match(html, /<button[^>]*aria-disabled="true"[^>]*>.*?Start boss battle<\/button>/);
   assert.match(html, /href="cleared.html\?level=1&amp;preview=1&amp;demo=1">Preview the win/);
 });
 
-test('locked bonus quest identifies the prerequisite and has no progress entry', () => {
-  const html = render('quest', '?level=B');
-  assert.match(html, /Bonus quest/);
-  assert.match(html, /Robot vision/);
-  assert.match(html, /Opens after Level 3/);
+test('a locked spin-off names the level it needs and has no progress entry', () => {
+  const html = render('quest', '?level=W');
+  assert.match(html, /Spin-off · Code branch/);
+  assert.match(html, /Web Development/);
+  assert.match(html, /Opens after Level 0/);
   assert.doesNotMatch(html, /aria-current="step"|id="copy-line"/);
 });
 
@@ -73,11 +75,11 @@ test('cleared quest links to its win and the win defaults to the latest clear', 
   assert.match(html, /Level 0 cleared/);
   assert.match(html, /\+300 XP · level total/);
   assert.match(html, /Git Going/);
-  assert.match(html, /MLOps 0 → 50/);
+  assert.match(html, /Code 0 → 50/);
   assert.match(html, /4 weeks/);
   assert.match(html, /80 before · \+300 from this level · 520 XP to Engineer/);
   assert.match(html, /class="fill"[^>]*><\/span><span class="gain"/);
-  assert.match(html, /git add -A\ngit commit -m &quot;Clear Level 0: Setup&quot;\ngit push/);
+  assert.match(html, /git add -A\ngit commit -m &quot;Clear Level 0: Basics&quot;\ngit push/);
   assert.match(html, /href="quest.html\?level=1&amp;demo=1">Next quest/);
   assert.doesNotMatch(html, /Preview/);
 });
@@ -101,8 +103,8 @@ test('preview projects only the remaining XP and unlocks the following quest', (
   assert.match(html, /\+300 XP · level total/);
   assert.match(html, /600<\/span> \/ 900/);
   assert.match(html, /380 before · \+220 left in this level · 300 XP to Engineer/);
-  assert.match(html, /Matrix Mover/);
-  assert.match(html, /Math 27 → 100/);
+  assert.match(html, /First Words/);
+  assert.match(html, /LLMs 7 → 25/);
   assert.match(html, /5 weeks/);
   assert.match(html, /href="quest.html\?level=2&amp;demo=1">Next quest/);
 });

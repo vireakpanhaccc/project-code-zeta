@@ -10,11 +10,11 @@
 
   function mapLink() {
     return '<a class="link back" href="' + esc(link('map.html', L ? { level: L.key } : {})) + '">' +
-      icon('back') + 'Back to skill map</a>';
+      icon('back') + 'Back to roadmap</a>';
   }
   if (!L) {
     main.innerHTML = '<section class="card surf"><h1 class="h1">No such level</h1>' +
-      '<p>Pick a quest from the skill map.</p>' + mapLink() + '</section>';
+      '<p>Pick a quest from the roadmap.</p>' + mapLink() + '</section>';
     return;
   }
 
@@ -61,7 +61,7 @@
   function tasks(st) {
     if (!st.tasks.length) return '';
     return '<ul class="list tasks">' + st.tasks.map(function (task, i) {
-      var done = i < st.tasksDone;
+      var done = st.taskDone ? st.taskDone[i] : i < st.tasksDone;
       return '<li><span class="check ' + (done ? 'lime' : 'surf') + '" aria-hidden="true">' +
         (done ? icon('check', 14, 4) : '') + '</span><span><span class="sr">' + (done ? 'Done: ' : 'To do: ') +
         '</span>' + esc(task) + '</span></li>';
@@ -90,7 +90,10 @@
       (now ? ' <span class="now-tag">Now</span>' : locked ? ' · Locked' : ' · Done') + '</span>' +
       '<strong class="small">+' + esc(st.xp) + ' XP</strong></div><div class="step-body">' +
       '<div><h2 class="h2">' + esc(title) + '</h2>' + (desc ? '<p class="small muted">' + esc(desc) + '</p>' : '') + '</div>' +
-      tasks(st) + (prompts ? '<ul class="log-prompts">' + prompts + '</ul>' : '') +
+      tasks(st) + (k === 'learn' && L.topics.length
+        ? '<a class="link" href="' + esc(link('map.html', { level: L.key })) + '">See each topic on the roadmap</a>' : '') +
+      (k === 'learn' && !st.page ? '<p class="small muted">The interactive lesson gets built when you reach this level.</p>' : '') +
+      (prompts ? '<ul class="log-prompts">' + prompts + '</ul>' : '') +
       (st.folder ? '<p class="small">Build folder<br><code>' + esc(st.folder) + '</code></p>' : '') + learnLink +
       (locked ? '<p class="step-after locked">' + icon('lock', 16) + 'After ' + esc(after) + '</p>' : '') +
       (now ? progressEntry(st) : '') + '</div></li>';

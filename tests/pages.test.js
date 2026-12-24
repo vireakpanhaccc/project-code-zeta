@@ -1,5 +1,5 @@
 // Pages: every local link and script exists, every script parses,
-// and Home and Skill map render real and demo progress without broken markup.
+// and Home and Roadmap render real and demo progress without broken markup.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -71,7 +71,8 @@ test('Home renders real progress (a fresh start)', () => {
   assert.match(html, /Start quest/);
   assert.match(html, /300 XP total/);
   assert.match(html, /No XP yet/);
-  assert.match(html, /0 of 12/);
+  assert.match(html, /0 of 14/);
+  assert.equal((html.match(/class="radar-label"/g) || []).length, 7);
   assert.match(els.topbar.innerHTML, /aria-current="page"[^>]*>.*Home/);
   assert.doesNotMatch(els.topbar.innerHTML, /Demo mode/);
 });
@@ -82,48 +83,139 @@ test('Home renders demo progress', () => {
   assert.match(html, /Continue quest/);
   assert.match(html, /Apprentice/);
   assert.match(html, /380<\/span> \/ 900/);
-  assert.match(html, /2 of 3 tasks/);
-  assert.match(html, /Finished Learn: Matrix playground/);
+  assert.match(html, /0 of 4 tasks/);
+  assert.match(html, /Finished Learn: Follow one prompt/);
   assert.match(html, /Locked · Opens after Level 1/);
+  assert.match(html, /✦ <b>10% more curious<\/b> than those who stop at core/);
   assert.match(els.topbar.innerHTML, /Demo mode/);
   assert.match(els.topbar.innerHTML, /quest\.html\?level=1&amp;demo=1/);
 });
 
-test('Skill map renders real and demo progress', () => {
+const TOPICS = loadLevels().flatMap(lv => lv.topics);
+
+// a stand-in for the button a tap lands on
+function tap(attrs) {
+  const btn = { getAttribute: n => (n in attrs ? attrs[n] : null) };
+  return { target: { closest: () => btn } };
+}
+
+const openLevels = html => [...html.matchAll(/class="rm-level [^"]*\bis-expanded\b[^"]*" id="level-([^"]+)"/g)].map(m => m[1]);
+
+test('Roadmap shows seasons, every level and topic, with only your level open', () => {
   const real = rendered('assets/map.js', { page: 'map.html' }).html;
-  assert.match(real, /<span class="num">0<\/span>.*of 9 levels cleared/);
-  assert.match(real, /Bonus quests: 0 of 1/);
-  assert.equal((real.match(/class="node /g) || []).length, 10);
-  assert.equal((real.match(/aria-pressed="true"/g) || []).length, 1);
-  assert.match(real, /YOU ARE HERE/);
+  assert.equal((real.match(/data-level="/g) || []).length, 12);
+  assert.equal((real.match(/data-topic="/g) || []).length, TOPICS.length);
+  assert.equal((real.match(/class="rm-season"/g) || []).length, 5);
+  assert.match(real, /Season 1<\/span><h2 class="h2-lg">It&#39;s Alive/);
+  assert.match(real, /id="rm-total">0<\/span>.*of 65 core topics done/);
+  assert.match(real, /0 of 10 levels cleared/);
+  assert.equal((real.match(/You are here/g) || []).length, 1);
+  assert.deepEqual(openLevels(real), ['0']);
+  assert.doesNotMatch(real, /only on this device/);
+  // each spin-off sits right after the level it branches from
+  const at = key => real.indexOf('id="level-' + key + '"');
+  assert.ok(at('0') < at('W') && at('W') < at('1'));
+  assert.ok(at('1') < at('M') && at('M') < at('2'));
 
   const demo = rendered('assets/map.js', { page: 'map.html', search: '?demo' }).html;
-  assert.match(demo, /<span class="num">1<\/span>.*of 9 levels cleared/);
-  assert.match(demo, /LEVEL 1 · IN PROGRESS/);
-  assert.match(demo, /Build · step 2 of 3/);
-  assert.match(demo, /Topics · 3 of 5 done/);
-  assert.match(demo, /Badge: Matrix Mover/);
-  assert.match(demo, /Boss: The Gradient Golem/);
+  assert.match(demo, /id="rm-total">15<\/span>/);
+  assert.match(demo, /✦ \+10%<\/span>/);
+  assert.match(real, /✦ Curiosity<\/span><\/span><span class="tiny">Each optional topic adds 5%/);
+  assert.match(demo, /1 of 10 levels cleared/);
+  assert.match(demo, /class="rm-level is-open is-side" id="level-W"/); // unlocked, but not expanded
+  assert.deepEqual(openLevels(demo), ['1']);
 });
 
-test('Skill map: odd ?level= values fall back to the current level', () => {
+test('Roadmap: tapping a level opens and closes it; Open all and Close all work', () => {
+  const { els } = rendered('assets/map.js', { page: 'map.html' });
+  const click = els.main.listeners.click;
+  const button = () => els.main.children['[data-level="2"]'];
+
+  click(tap({ 'data-level': '2' }));
+  assert.match(els['level-2'].className, /is-expanded/);
+  assert.equal(button().attrs['aria-expanded'], 'true');
+  click(tap({ 'data-level': '2' }));
+  assert.doesNotMatch(els['level-2'].className, /is-expanded/);
+  assert.equal(button().attrs['aria-expanded'], 'false');
+
+  click(tap({ 'data-all': 'open' }));
+  for (const key of ['0', '5', 'W', 'M']) assert.match(els['level-' + key].className, /is-expanded/);
+  click(tap({ 'data-all': 'close' }));
+  for (const key of ['0', '5', 'W', 'M']) assert.doesNotMatch(els['level-' + key].className, /is-expanded/);
+});
+
+test('Roadmap: tapping a topic opens its panel; Mark done saves it and gives the progress.js line', () => {
+  const storage = {};
+  const { els } = rendered('assets/map.js', { page: 'map.html', storage });
+  const click = els.main.listeners.click;
+
+  click(tap({ 'data-topic': 'llm.tokens' }));
+  let panel = els.sheet.innerHTML;
+  assert.deepEqual(tagProblems(panel), []);
+  assert.match(panel, /Level 1 · Core/);
+  assert.match(panel, /Done when.*Read/);
+  assert.match(panel, /href="https:\/\/huggingface\.co[^"]*" target="_blank" rel="noopener"/);
+  assert.match(panel, /data-mark="llm\.tokens">.*Mark done/);
+  assert.equal(els.sheet.open, true);
+
+  click(tap({ 'data-mark': 'llm.tokens' }));
+  const date = JSON.parse(storage['zeta-topics'])['llm.tokens'];
+  assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+  const line = '&quot;llm.tokens&quot;: &quot;' + date + '&quot;,';
+  assert.ok(els.sheet.innerHTML.includes(line), 'the panel shows the line to paste');
+  assert.ok(els['rm-pending'].innerHTML.includes(line));
+  assert.match(els['rm-pending'].innerHTML, /1 tick is only on this device/);
+  assert.match(els['rm-pending'].innerHTML, /edit\/main\/docs\/progress\.js/);
+  assert.equal(els['rm-total'].textContent, 1);
+  assert.match(els['count-1'].textContent, /^1 of 8 core done/);
+  assert.match(els.main.children['[data-topic="llm.tokens"]'].className, /lime/);
+  assert.deepEqual(tagProblems(els.sheet.innerHTML + els['rm-pending'].innerHTML), []);
+
+  click(tap({ 'data-mark': 'llm.tokens' })); // tapped by mistake: take it back
+  assert.deepEqual(JSON.parse(storage['zeta-topics']), {});
+  assert.equal(els['rm-pending'].innerHTML, '');
+
+  click(tap({ 'data-mark': 'llm.agi' })); // an extra topic counts apart from the core ones
+  assert.match(els['count-1'].textContent, /^0 of 8 core done/);
+  assert.equal(els['curio-1'].textContent, '✦ +5% curious');
+  assert.equal(els['rm-total'].textContent, 0);
+  assert.match(els['rm-curio'].innerHTML, /✦ \+5%.*more curious.*than those who stop at core · 1 optional done/);
+  assert.match(els.sheet.innerHTML, /Oh, you’re 5% more curious than those who stop at core!/);
+  assert.deepEqual(tagProblems(els['rm-curio'].innerHTML + els.sheet.innerHTML), []);
+  assert.match(els.sheet.innerHTML, /Level 1 · Extra/);
+  assert.doesNotMatch(els.sheet.innerHTML, /Done when/);
+
+  click(tap({ 'data-close': '' }));
+  assert.equal(els.sheet.open, false);
+});
+
+test('Roadmap: ticks survive a reload, topics from progress.js are locked in, demo ticks are not saved', () => {
+  const today = new Date();
+  const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  const storage = { 'zeta-topics': JSON.stringify({ 'llm.training': date }) };
+  const kept = rendered('assets/map.js', { page: 'map.html', storage,
+    progress: { name: 'Tester', done: [], topics: { 'basics.git': '2026-12-01' }, tasks: {} } });
+  assert.match(kept.html, /id="rm-total">2<\/span>/);
+  assert.match(kept.html, /1 tick is only on this device/);
+  kept.els.main.listeners.click(tap({ 'data-topic': 'basics.git' }));
+  assert.match(kept.els.sheet.innerHTML, /Recorded in progress\.js/);
+  assert.doesNotMatch(kept.els.sheet.innerHTML, /data-mark/);
+
+  const demoStorage = {};
+  const demo = rendered('assets/map.js', { page: 'map.html', search: '?demo', storage: demoStorage });
+  demo.els.main.listeners.click(tap({ 'data-mark': 'prompt.system' }));
+  assert.deepEqual(demoStorage, {});
+  assert.match(demo.els['rm-pending'].innerHTML, /aren’t saved/);
+});
+
+test('Roadmap: ?level= opens that level; odd values and unknown ids are harmless', () => {
+  assert.deepEqual(openLevels(rendered('assets/map.js', { page: 'map.html', search: '?level=3' }).html), ['3']);
+  assert.deepEqual(openLevels(rendered('assets/map.js', { page: 'map.html', search: '?level=W' }).html), ['W']);
   for (const key of ['constructor', 'toString', '__proto__', '99']) {
-    const html = rendered('assets/map.js', { page: 'map.html', search: '?level=' + key + '&demo' }).html;
-    assert.match(html, /LEVEL 1 · IN PROGRESS/, key);
+    assert.deepEqual(openLevels(rendered('assets/map.js', { page: 'map.html', search: '?level=' + key }).html), ['0']);
   }
-});
-
-test('Skill map: ?level= picks the level, and clicking a node swaps the panel', () => {
-  const { els, ctx, html } = rendered('assets/map.js', { page: 'map.html', search: '?level=B&demo' });
-  assert.match(html, /BONUS · LOCKED/);
-  assert.match(html, /Opens after Level 3/);
-  const map = els.main.children['.map'];
-  const btn = { getAttribute: () => '2' };
-  map.listeners.click({ target: { closest: () => btn } });
-  assert.match(els.panel.innerHTML, /Classic ML from scratch/);
-  assert.deepEqual(tagProblems(els.panel.innerHTML), []);
-  assert.equal(ctx.lastUrl, 'map.html?level=2&demo=1');
-  ctx.location.search = '?level=2&demo=1'; // what the browser does after replaceState
-  map.listeners.click({ target: { closest: () => ({ getAttribute: () => '3' }) } });
-  assert.equal(els['demo-exit'].getAttribute('href'), 'map.html?level=2');
+  const { els } = rendered('assets/map.js', { page: 'map.html' });
+  for (const attrs of [{ 'data-topic': 'constructor' }, { 'data-level': '__proto__' }, { 'data-mark': 'toString' }]) {
+    els.main.listeners.click(tap(attrs)); // unknown keys do nothing
+  }
 });

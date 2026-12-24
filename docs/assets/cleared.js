@@ -8,8 +8,8 @@
   var latest = S.events.find(function (e) { return e.step === 'boss' && e.level.cleared; });
   var L = key === null ? (latest ? latest.level : S.current) : S.levels.find(function (lv) { return lv.key === key; });
   if (!L) {
-    main.innerHTML = '<section class="card surf"><h1 class="h1">No such level</h1><p>Pick a quest from the skill map.</p>' +
-      '<div class="actions"><a class="btn accent" href="' + esc(link('map.html')) + '">Back to skill map</a></div></section>';
+    main.innerHTML = '<section class="card surf"><h1 class="h1">No such level</h1><p>Pick a quest from the roadmap.</p>' +
+      '<div class="actions"><a class="btn accent" href="' + esc(link('map.html')) + '">Back to roadmap</a></div></section>';
     return;
   }
 
@@ -90,12 +90,12 @@
   }
 
   function saveCard() {
-    var message = ('Clear Level ' + L.key + ': ' + L.title).replace(/["\\$`]/g, '\\$&');
+    var message = ('Clear ' + levelName + ': ' + L.title).replace(/["\\$`]/g, '\\$&');
     var commands = 'git add -A\ngit commit -m "' + message + '"\ngit push';
     return '<section class="card term col-2 save-win"><div class="card-head"><h2 class="h2">Save your win</h2>' +
       '<button class="btn accent" type="button" id="copy-commands" aria-label="Copy git commands">' + icon('copy', 16) + 'Copy</button></div>' +
       '<pre class="code"><code id="git-commands">' + esc(commands) + '</code></pre>' +
-      '<p class="small">Push your finished steps to update the public skill map.</p><span class="small" id="copy-status" role="status"></span></section>';
+      '<p class="small">Push your finished steps to update the public roadmap.</p><span class="small" id="copy-status" role="status"></span></section>';
   }
 
   function nextCard() {
@@ -104,7 +104,7 @@
     var href = next ? link('quest.html', { level: next.key }) : link('map.html');
     return '<section class="card blue col-1"><p class="kicker">Next quest</p><h2 class="h2-lg">' + esc(title) + '</h2>' +
       (next ? '<p>' + esc(next.tagline) + '</p>' : '') + '<div class="actions"><a class="btn btn-lg accent" href="' + esc(href) + '">' +
-      (next ? 'Next quest' : 'Open skill map') + icon('arrow', 20) + '</a><a class="link" href="' + esc(link('index.html')) + '">Back to home</a></div></section>';
+      (next ? 'Next quest' : 'Open roadmap') + icon('arrow', 20) + '</a><a class="link" href="' + esc(link('index.html')) + '">Back to home</a></div></section>';
   }
 
   main.innerHTML = (preview ? previewBanner() : '') + hero() + rewards() + '<div class="row">' + saveCard() + nextCard() + '</div>';

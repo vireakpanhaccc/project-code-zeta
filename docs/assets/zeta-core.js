@@ -16,7 +16,8 @@
     { name: 'Specialist', xp: 1800 },
     { name: 'AI Hero', xp: 2700 }
   ];
-  var BRANCHES = ['Math', 'ML', 'LLMs', 'MLOps', 'Security', 'Robotics'];
+  var BRANCHES = ['Code', 'LLMs', 'Data', 'Agents', 'Safety', 'Ops', 'Math'];
+  var CURIOUS_STEP = 5; // each optional topic makes you this many percent more curious
   var DEFAULT_PROMPTS = ['What surprised you?', 'What broke, and how you fixed it', 'One idea you could explain to a friend'];
 
   function parseDate(s) {
@@ -29,8 +30,8 @@
   function weekStart(ms) { var dow = (new Date(ms).getUTCDay() + 6) % 7; return ms - dow * DAY; }
   function localToday() { var n = new Date(); return Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()); }
   function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-  function levelLabel(lv) { return lv.bonus ? 'Bonus' : String(lv.id); }
-  function levelName(lv) { return lv.bonus ? 'Bonus quest' : 'Level ' + lv.id; }
+  function levelLabel(lv) { return lv.bonus ? 'Spin-off' : String(lv.id); }
+  function levelName(lv) { return lv.bonus ? 'Spin-off' : 'Level ' + lv.id; }
 
   function relDay(ms, todayMs) {
     var days = Math.round((todayMs - ms) / DAY);
@@ -40,6 +41,26 @@
     if (weeks === 0) return days + ' days ago';
     if (weeks === 1) return 'Last week';
     return weeks + ' weeks ago';
+  }
+
+  // Optional work (extra topics, and whole spin-offs) is counted apart from the core path.
+  // percent: how much more curious that makes you than stopping at the core.
+  function curiosity(levels) {
+    var done = 0, total = 0;
+    levels.forEach(function (lv) {
+      lv.topics.forEach(function (t) {
+        if (t.optional || lv.bonus) { total++; if (t.done) done++; }
+      });
+    });
+    return { done: done, total: total, percent: done * CURIOUS_STEP };
+  }
+
+  function makeTopic(t) {
+    return {
+      id: String(t.id), title: t.title, optional: !!t.optional,
+      about: t.about || '', doneWhen: t.doneWhen || '', read: (t.read || []).slice(),
+      done: false, saved: false, date: null
+    };
   }
 
   function sortLevels(levels) {
@@ -55,15 +76,15 @@
       id: src.id, key: String(src.id), title: src.title, tagline: src.tagline || '',
       bonus: !!src.bonus, branch: src.branch || null,
       requires: src.requires === undefined ? null : src.requires,
-      badge: src.badge || null, topics: (src.skills || []).slice(),
-      resources: (src.resources || []).slice(),
+      badge: src.badge || null, icon: src.icon || null, topics: (src.topics || []).map(makeTopic),
+      season: src.season || null, goal: src.goal || '',
       boss: {
         name: (src.boss && src.boss.name) || 'The Boss',
         questions: (src.boss && src.boss.questions) || 5,
         pass: (src.boss && src.boss.pass) || 4,
         check: (src.boss && src.boss.check) || ''
       },
-      steps: {}, topicsDone: 0, xpTotal: 0, xpEarned: 0, cleared: false, clearedDate: null,
+      steps: {}, topicsDone: 0, topicsTotal: 0, xpTotal: 0, xpEarned: 0, cleared: false, clearedDate: null,
       unlocked: false, state: 'locked', current: false, src: src
     };
     STEPS.forEach(function (k) {
@@ -74,6 +95,7 @@
         title: def.title || (k === 'boss' ? lv.boss.name : STEP_NAMES[k]),
         desc: def.desc || '',
         tasks: k === 'learn' || k === 'build' ? (def.tasks || []).slice() : [],
+        taskDone: null,
         prompts: k === 'log' ? (def.prompts || DEFAULT_PROMPTS).slice() : [],
         page: def.page || null, folder: def.folder || null,
         done: false, date: null, ms: NaN, tasksDone: 0, state: 'locked'
@@ -105,8 +127,17 @@
       events.push({ level: lv, step: d.step, date: d.date, ms: ms, xp: st.xp, order: i });
     });
 
-    // ticked tasks inside steps that are not finished yet ("1-build": 2), and topics ("1-topics": 3)
+    // ticked tasks inside steps that are not finished yet ("0-build": 1)
     var ticks = progress.tasks || {};
+    // finished topics: progress.topics is the saved record, opts.local holds ticks made on this device
+    var saved = progress.topics && typeof progress.topics === 'object' ? progress.topics : {};
+    var local = opts.local && typeof opts.local === 'object' ? opts.local : {};
+    function pastDate(map, id) {
+      if (!Object.prototype.hasOwnProperty.call(map, id)) return null;
+      var ms = parseDate(map[id]);
+      return !isNaN(ms) && ms <= todayMs ? String(map[id]) : null;
+    }
+    var known = Object.create(null);
     list.forEach(function (lv) {
       ['learn', 'build'].forEach(function (k) {
         var st = lv.steps[k];
@@ -115,9 +146,26 @@
       });
       lv.cleared = STEPS.every(function (k) { return lv.steps[k].done; });
       if (lv.cleared) lv.clearedDate = lv.steps.boss.date;
-      var nt = Number(ticks[lv.key + '-topics']) || 0;
-      lv.topicsDone = lv.cleared ? lv.topics.length : Math.max(0, Math.min(lv.topics.length, Math.floor(nt)));
+
+      var learn = lv.steps.learn;
+      lv.topics.forEach(function (t) {
+        known[t.id] = true;
+        var s = pastDate(saved, t.id), l = pastDate(local, t.id);
+        // a finished Learn step covers the core topics (extra ones only when ticked)
+        if (s || (learn.done && !t.optional)) { t.done = true; t.saved = true; t.date = s || learn.date; }
+        else if (l) { t.done = true; t.date = l; }
+      });
+      var required = lv.topics.filter(function (t) { return !t.optional; });
+      lv.topicsTotal = required.length;
+      lv.topicsDone = required.filter(function (t) { return t.done; }).length;
+      // the Learn step's tasks are the level's core topics
+      if (required.length) {
+        learn.tasks = required.map(function (t) { return t.title; });
+        learn.taskDone = required.map(function (t) { return learn.done || t.done; });
+        learn.tasksDone = learn.done ? learn.tasks.length : lv.topicsDone;
+      }
     });
+    var topicProblems = Object.keys(saved).filter(function (id) { return !known[id] || !pastDate(saved, id); });
 
     // unlocks, level states, step states
     list.forEach(function (lv) {
@@ -185,7 +233,7 @@
       if (!lv.badge) return;
       badges.push({
         id: 'level-' + lv.key, name: lv.badge, desc: 'Clear ' + levelName(lv), level: lv,
-        icon: lv.id === 0 ? 'commit' : ({ Math: 'grid', ML: 'trend', LLMs: 'chat', MLOps: 'rocket', Security: 'shield', Robotics: 'eye' }[lv.branch] || 'star'),
+        icon: lv.icon || (lv.id === 0 ? 'commit' : ({ Code: 'code', LLMs: 'chat', Data: 'target', Agents: 'rocket', Safety: 'shield', Ops: 'trend', Math: 'grid' }[lv.branch] || 'star')),
         earned: lv.cleared, date: lv.clearedDate
       });
     });
@@ -210,9 +258,9 @@
       today: isoDay(todayMs),
       levels: list, byKey: byKey, current: current,
       xp: xp, xpMax: list.reduce(function (s, lv) { return s + lv.xpTotal; }, 0),
-      rank: rank, skills: skills,
+      rank: rank, skills: skills, curiosity: curiosity(list),
       streak: { weeks: weeks, thisWeekDone: thisWeekDone, best: best, history: history },
-      badges: badges, events: feed, problems: problems,
+      badges: badges, events: feed, problems: problems, topicProblems: topicProblems,
       counts: {
         mainCleared: main.filter(function (lv) { return lv.cleared; }).length, mainTotal: main.length,
         bonusCleared: bonus.filter(function (lv) { return lv.cleared; }).length, bonusTotal: bonus.length
@@ -222,7 +270,7 @@
 
   var api = {
     STEPS: STEPS, STEP_NAMES: STEP_NAMES, DEFAULT_XP: DEFAULT_XP, RANKS: RANKS, BRANCHES: BRANCHES,
-    compute: compute, fmt: fmt, levelLabel: levelLabel, levelName: levelName,
+    compute: compute, curiosity: curiosity, CURIOUS_STEP: CURIOUS_STEP, fmt: fmt, levelLabel: levelLabel, levelName: levelName,
     parseDate: parseDate, isoDay: isoDay, weekStart: weekStart, relDay: relDay
   };
   root.ZetaCore = api;
