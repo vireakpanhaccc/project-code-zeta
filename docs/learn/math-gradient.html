@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Training · Downhill in the dark</title>
+<meta name="description" content="Walk a ball down a 3D hill and see how a model learns: loss, gradient descent, learning rate, local minimum and momentum. Real data, real maths.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/logo-180.png">
+<script>(function(){var t;try{t=localStorage.getItem('zeta-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/zeta.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  .space-hint { right: auto; left: 8px; top: auto; bottom: 8px; }
+  .keys.four { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .keys.four .btn { font-size: 13px; }
+  @media (max-width: 359px), (max-height: 500px) and (max-width: 740px) { .keys.four { grid-template-columns: 1fr 1fr; } }
+  .btn[aria-pressed="true"] { background: var(--lime); color: #111; }
+
+  /* free play: how big the steps are */
+  .rate { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 700; }
+  .rate output { min-width: 3.4em; font-family: var(--font-mono); }
+  .rate input { flex: 1; min-width: 0; height: 40px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  .rate input::-webkit-slider-runnable-track { height: 12px; border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(90deg, var(--lime), var(--accent), var(--pink)); }
+  .rate input::-moz-range-track { height: 6px; border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(90deg, var(--lime), var(--accent), var(--pink)); }
+  .rate input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border: 3px solid #111; border-radius: 50%; background: var(--blue); }
+  .rate input::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid #111; border-radius: 50%; background: var(--blue); }
+  .rate input:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; border-radius: 10px; }
+
+  @media (min-width: 900px) {
+    .space-hint { right: auto; left: 14px; top: auto; bottom: 14px; }
+    .keys.four { gap: 10px; }
+    .keys.four .btn { font-size: 15px; }
+    .rate { min-height: 56px; font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="lesson lesson-3d">
+  <header id="topbar"><a class="link" href="../map.html">← Roadmap</a></header>
+  <main id="main" tabindex="-1">
+    <div class="lesson-head">
+      <div class="lesson-meta">
+        <span class="tag">Spin-off<span class="wide"> · Model Training</span></span>
+        <span class="score">Guesses right: <strong id="score">0 / 0</strong><button type="button" class="reset" id="reset">Start over</button></span>
+      </div>
+      <h1>Downhill in the dark</h1>
+      <p class="lesson-intro">How a model learns, step by step.</p>
+    </div>
+
+    <section class="space surf" aria-label="The hill">
+      <canvas id="space" tabindex="0" role="img" aria-label="A 3D hill with a ball on it. Every spot is one version of the model, and its height is how wrong that version is. A small chart shows the model against the data. The arrow keys turn the hill, plus and minus zoom."></canvas>
+      <p class="space-hint" id="hint">Tap the floor</p>
+    </section>
+
+    <div class="lesson-side">
+      <section class="card surf controls" aria-label="Your guess">
+        <p class="feedback" id="feedback" aria-live="polite">This lesson needs JavaScript to draw the hill.</p>
+        <div class="keys three" id="choices"></div>
+        <div id="play" hidden>
+          <div class="keys four" id="tools"></div>
+          <label class="rate"><span>Learning rate</span><input type="range" id="rate" min="0" max="200" step="1"><output id="rate-now"></output></label>
+        </div>
+      </section>
+      <p class="small" id="note"></p>
+    </div>
+  </main>
+</div>
+
+<script src="../assets/zeta-ui.js"></script>
+<script src="../assets/space3d.js"></script>
+<script src="../assets/hill3d.js"></script>
+<script>
+if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
+
+(() => {
+  if (!window.ZetaHill) return;
+  const $ = id => document.getElementById(id);
+  const { mix, smooth, clamp } = ZetaSpace;
+  const average = list => list.reduce((a, b) => a + b, 0) / list.length;
+
+  // ---------- the data ----------
+  // 32 penguins, every 11th of the 342 measured near Palmer Station, Antarctica: flipper in mm, weight in g.
+  // Horst, Hill and Gorman, palmerpenguins (CC0).
+  const PENGUINS = [[181,3750],[182,3200],[185,3950],[195,3325],[190,4600],[186,3550],[188,4100],[187,3550],[190,3600],[192,3725],[191,4600],[176,3450],[199,4475],[192,3000],[218,5700],[210,4200],[215,5100],[213,4950],[225,5400],[208,4450],[223,5550],[212,4625],[228,5400],[215,4975],[230,5500],[196,3900],[185,3700],[193,3800],[195,3600],[201,4450],[191,3250],[198,3775]];
+  // Bike rides in Washington DC for each hour of the day: the average of 500 working days in 2011 and 2012.
+  // Fanaee-T and Gama, Bike Sharing Dataset (CC BY 4.0).
+  const RIDES = [37,17,9,5,5,25,102,291,477,242,135,158,201,198,184,201,293,525,492,348,250,186,138,89];
+
+  // ---------- the two models ----------
+  // Each one has two numbers to learn. x (left to right) and z (back to front) on the hill set them.
+  // loss is how wrong the model is with those numbers: the average squared miss.
+  const flipper = average(PENGUINS.map(p => p[0]));
+  const spread = Math.sqrt(average(PENGUINS.map(p => (p[0] - flipper) ** 2)));
+  const MODELS = {
+    penguins: { // a straight line: how steep it is, and how high
+      guess: (x, z) => mm => 5 - 2.2 * z + (0.36 + 1.1 * x) * (mm - flipper) / spread,
+      loss: (x, z) => { const g = MODELS.penguins.guess(x, z); return average(PENGUINS.map(([mm, w]) => (g(mm) - w / 1000) ** 2)); },
+      off: loss => `${(Math.round(Math.sqrt(loss) * 100) * 10).toLocaleString("en-US")} g`,
+      signs: ["flatter", "steeper", "higher", "lower"],
+      rates: [0.006, 0.3], rate: 0.075, start: [-0.7, -0.2],
+      flags: [{ x: 0.27, z: 0.35, text: "Lowest", color: "white" }],
+      range: [170, 233, 2.3, 6.7]
+    },
+    bikes: { // one hump: when it comes, and how big it is
+      guess: (x, z) => hour => (3.9 - 3.2 * z) * Math.exp(-(((hour - 12.9 - 9.4 * x) / 1.5) ** 2) / 2),
+      loss: (x, z) => { const g = MODELS.bikes.guess(x, z); return average(RIDES.map((n, hour) => (g(hour) - n / 100) ** 2)); },
+      off: loss => `${Math.round(Math.sqrt(loss) * 100)} rides`,
+      signs: ["earlier", "later", "bigger", "smaller"],
+      rates: [0.002, 0.1], rate: 0.015, start: [-0.83, -0.3],
+      flags: [{ x: -0.51, z: 0, text: "Morning", color: "white" }, { x: 0.5, z: -0.54, text: "Evening", color: "white" }],
+      range: [-0.8, 23.8, 0, 6.6]
+    }
+  };
+  const KEEP = 0.85; // momentum: how much of its speed the ball keeps after every step
+
+  // Gradient descent. Feel the slope, step against it, repeat.
+  function descend(hill, start, rate, keep, most) {
+    const path = [start];
+    let [x, z] = start, vx = 0, vz = 0;
+    while (path.length <= most) {
+      const [sx, sz] = hill.slope(x, z);
+      vx = keep * vx - rate * sx; vz = keep * vz - rate * sz;
+      x += vx; z += vz;
+      path.push([x, z]);
+      if (Math.hypot(x, z) > 1) return { path, end: "off" };
+      // at rest: hardly moving, and on ground too flat to pick up speed again
+      if (Math.hypot(vx, vz) < 0.004 && rate * Math.hypot(sx, sz) < 0.004 * (1 - keep)) return { path, end: "rest" };
+    }
+    return { path, end: "moving" };
+  }
+
+  // ---------- the scene ----------
+  const stage = ZetaSpace.stage($("space"), { home: { yaw: -0.2, pitch: 0.7, zoom: 0.93, at: [0, -0.34, 0] }, sway: 0.09, room: 0.27 });
+  for (const key of Object.keys(MODELS)) MODELS[key].hill = ZetaHill.make(stage, MODELS[key].loss);
+  const ball = { id: "ball", at: [0, 0, 0], color: "blue", size: 1.3, label: "" };
+  stage.balls.push(ball);
+  let m, hill, here, curve = [], busy = false, turn = 0, s;
+  const off = p => m.off(m.loss(p[0], p[1]));
+
+  function use(key, named) {
+    m = MODELS[key]; hill = stage.land = m.hill;
+    Object.assign(hill, { whole: 0, columns: [], trail: [], arrows: [], flags: m.flags });
+    stage.signs = !named ? [] : m.signs.map((text, i) => ({ text, color: "white", angle: [-Math.PI / 2, Math.PI / 2, Math.PI, 0][i] }));
+    ball.hidden = false;
+    curve = [];
+  }
+  // put the ball on the hill, at the two numbers p
+  function put(p) { here = p; ball.at = [p[0], hill.surface(p[0], p[1]) + 0.1, p[1]]; }
+
+  // Every new move gets a number. Steps left over from an older move see that it changed, and stop.
+  function move() {
+    const mine = ++turn;
+    busy = false;
+    return fn => (...args) => { if (mine === turn) fn(...args); };
+  }
+  function hop(to, ms, on, done, roll) {
+    const from = here, a = ball.at[1], b = hill.surface(to[0], to[1]) + 0.1, high = roll ? 0 : 0.03 + Math.hypot(to[0] - from[0], to[1] - from[1]) * 0.4;
+    stage.tween(ms, on(t => {
+      const p = mix(from, to, roll ? t : smooth(t));
+      if (roll) return put(p);
+      here = p;
+      ball.at = [p[0], a + (b - a) * t + Math.sin(t * Math.PI) * high, p[1]];
+    }), on(() => { put(to); done(); }));
+  }
+  // over the edge: one last jump, then down past the table
+  function fall(to, on, done) {
+    const from = here, a = ball.at[1], far = Math.min(1, 1.5 / Math.hypot(to[0], to[1])), end = to.map(v => v * far);
+    stage.tween(900, on(t => {
+      here = mix(from, to, Math.min(1, t * 1.6));
+      const p = mix(from, end, t);
+      ball.at = [p[0], a + 0.9 * t - 4.6 * t * t, p[1]];
+    }), on(() => { ball.hidden = true; done(); }));
+  }
+  // walk a path step by step, leaving a trail and drawing the loss
+  function walk(d, on, done, roll) {
+    const n = d.path.length - 1, ms = roll ? clamp(4200 / n, 40, 110) : clamp(5200 / n, 90, 420);
+    hill.trail.push(d.path[0]);
+    if (!curve.length) curve.push(m.loss(...d.path[0]));
+    const next = i => {
+      if (i > n) return done();
+      const to = d.path[i], step = () => {
+        curve.push(m.loss(...to));
+        if (d.end !== "off" || i < n) hill.trail.push(to);
+        next(i + 1);
+      };
+      if (d.end === "off" && i === n) fall(to, on, step);
+      else hop(to, roll ? ms : ms * (i < 3 ? 1.5 : 1), on, step, roll);
+    };
+    next(1);
+  }
+  function rise(on, done) { stage.tween(900, on(t => { hill.whole = smooth(t); }), on(() => { hill.columns = []; done(); })); }
+
+  // ---------- the two charts ----------
+  function charts(ctx, view, colors) {
+    // as big as the corner beside the hill allows
+    const w = Math.round(clamp(Math.min(view.left * 1.14, view.h * 0.5), 88, 232)), h = Math.round(w / 1.36), small = w < 150, pad = small ? 6 : 14;
+    const css = stage.css, ink = css(colors["c-ink"]);
+    const card = (x, y, w, h, text) => {
+      const foot = small ? 19 : 30, k = small ? 3 : 4;
+      stage.box(x + k, y + k, w, h, 9); ctx.fillStyle = ink; ctx.fill();
+      stage.box(x, y, w, h, 9); ctx.fillStyle = css(colors["c-surface"]); ctx.fill();
+      ctx.lineWidth = small ? 2.5 : 3; ctx.strokeStyle = ink; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y + h - foot); ctx.lineTo(x + w, y + h - foot); ctx.lineWidth = 2; ctx.stroke();
+      ctx.font = stage.font(small ? 11.5 : 16, 700); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = ink;
+      ctx.fillText(text, x + w / 2, y + h - foot / 2 + 1);
+      ctx.save(); ctx.beginPath(); ctx.rect(x + 2, y + 2, w - 4, h - foot - 3); ctx.clip();
+      return { x: x + 5, y: y + 5, w: w - 10, h: h - foot - 10 };
+    };
+
+    // top: the data, and what the model guesses with the ball's two numbers
+    const model = m.guess(here[0], here[1]), [x0, x1, y0, y1] = m.range;
+    let b = card(pad, pad, w, h, `off by ${off(here)}`);
+    const px = v => b.x + (v - x0) / (x1 - x0) * b.w, py = v => b.y + b.h - (v - y0) / (y1 - y0) * b.h;
+    const data = m === MODELS.penguins ? PENGUINS.map(([mm, g]) => [mm, g / 1000]) : RIDES.map((n, hour) => [hour, n / 100]);
+    if (m === MODELS.bikes) {
+      const wide = b.w / 24 * 0.72, bar = (v, from, to, color) => { ctx.fillStyle = css(color); ctx.fillRect(px(v) - wide / 2, py(to), wide, py(from) - py(to)); };
+      data.forEach(([v, n]) => { bar(v, -1, n, colors.orange); bar(v, Math.min(n, model(v)), Math.max(n, model(v)), colors.pink); });
+    } else {
+      ctx.beginPath(); // the misses
+      data.forEach(([v, n]) => { ctx.moveTo(px(v), py(n)); ctx.lineTo(px(v), py(model(v))); });
+      ctx.lineWidth = small ? 1.6 : 2.5; ctx.strokeStyle = css(colors.pink); ctx.stroke();
+    }
+    ctx.beginPath();
+    for (let i = 0; i <= 60; i++) { const v = x0 + (x1 - x0) * i / 60; ctx.lineTo(px(v), py(model(v))); }
+    ctx.lineJoin = "round";
+    ctx.lineWidth = small ? 5 : 8; ctx.strokeStyle = "#111"; ctx.stroke();
+    ctx.lineWidth = small ? 2.5 : 4.5; ctx.strokeStyle = css(colors.blue); ctx.stroke();
+    if (m === MODELS.penguins) data.forEach(([v, n]) => {
+      ctx.beginPath(); ctx.arc(px(v), py(n), small ? 2.4 : 4.4, 0, 7);
+      ctx.fillStyle = css(colors.orange); ctx.fill(); ctx.lineWidth = small ? 1 : 1.6; ctx.strokeStyle = "#111"; ctx.stroke();
+    });
+    ctx.restore();
+
+    // bottom: the loss after every step
+    if (curve.length < 2) return;
+    const w2 = Math.round(w * 0.86), h2 = Math.round(h * 0.86), n = curve.length - 1, top = Math.max(...curve.slice(0, -1), Math.min(curve[n], curve[0] * 1.6)) * 1.08;
+    b = card(pad, view.h - h2 - pad - 3, w2, h2, `loss, step ${n}`);
+    const at = i => [b.x + b.w * i / Math.max(10, n), b.y + b.h - Math.min(1.2, curve[i] / top) * b.h];
+    ctx.beginPath(); curve.forEach((v, i) => ctx.lineTo(...at(i)));
+    ctx.lineWidth = small ? 2.5 : 4; ctx.strokeStyle = ink; ctx.stroke();
+    if (n < 30) curve.forEach((v, i) => { ctx.beginPath(); ctx.arc(...at(i), small ? 1.8 : 3.4, 0, 7); ctx.fillStyle = ink; ctx.fill(); });
+    ctx.beginPath(); ctx.arc(...at(n), small ? 3.6 : 6, 0, 7); ctx.fillStyle = css(colors.blue); ctx.fill(); ctx.lineWidth = small ? 1.6 : 2.5; ctx.strokeStyle = "#111"; ctx.stroke();
+    ctx.restore();
+  }
+  stage.overlay = charts;
+
+  // ---------- the lesson ----------
+  const say = html => { $("feedback").innerHTML = html; };
+  const verdict = (ok, text) => `<span class="verdict ${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text}</span> `;
+  function button(text, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn " + cls; b.textContent = text;
+    b.addEventListener("click", () => fn(b));
+    return b;
+  }
+  function keys(cls, ...buttons) { $("choices").className = "keys " + cls; $("choices").replaceChildren(...buttons); }
+  function hint(text) { $("hint").textContent = text; $("hint").classList.toggle("gone", !text); }
+  function drawScore() { $("score").textContent = `${s.right} / ${s.total}`; }
+
+  // the way down from p, turned by some degrees, as an arrow
+  const TRY = MODELS.penguins.start;
+  function arrows() {
+    const [sx, sz] = hill.slope(...TRY), down = Math.atan2(-sz, -sx), low = Math.atan2(0.352 - TRY[1], 0.272 - TRY[0]);
+    return [["A", 2 * down - low + 0.12], ["B", down], ["C", low]].map(([text, a]) => ({ x: TRY[0], z: TRY[1], dx: Math.cos(a) * 0.44, dz: Math.sin(a) * 0.44, text, color: "white" }));
+  }
+
+  // Each round: set up the scene, ask, then act out the answer.
+  const VALLEYS = ["Morning valley", "Evening valley", "In between"];
+  const ROUNDS = [
+    { tries: 5, goal: 0.36 },
+    { set() { use("penguins"); hill.columns = [{ x: TRY[0], z: TRY[1], r: 0.3, up: 1 }]; put(TRY); hill.arrows = arrows(); },
+      ask: "Now the computer plays. It can't see the hill, it only <b>feels the slope</b> under the ball. Which way will it step?",
+      choices: ["A", "B", "C"], answer: "B",
+      act(on, done) {
+        const d = descend(hill, TRY, m.rate, 0, 1);
+        walk(d, on, () => rise(on, done));
+      },
+      why: () => "<b>B</b> is the steepest way down. C heads for the lowest spot, but the computer can't know that. The slope it feels is called the <b>gradient</b>." },
+    { set() { use("penguins"); hill.whole = 1; const d = descend(hill, TRY, m.rate, 0, 1); put(d.path[1]); hill.trail = d.path.slice(0, 1); curve = [m.loss(...TRY)]; },
+      ask: "It feels the slope again and takes another step, over and over. What happens to its steps near the bottom?",
+      choices: ["They get longer", "They get shorter", "They stay equal"], answer: "They get shorter",
+      act(on, done) { const d = descend(hill, here, m.rate, 0, 60); curve.push(m.loss(...here)); walk(d, on, done); },
+      why: () => `A step is the slope times a fixed number. The ground gets flatter, so the steps shrink. From off by ${off(TRY)} to ${off(here)} in ${curve.length - 1} steps: that's <b>gradient descent</b>.` },
+    { set() { use("penguins"); hill.whole = 1; hill.flags = []; put([-0.7, 0]); },
+      ask: "That fixed number is the <b>learning rate</b>, and you choose it. What if it's 3 times bigger?",
+      choices: ["It arrives sooner", "It bounces, then settles", "It flies off"], answer: "It flies off",
+      act(on, done) { walk(descend(hill, here, m.rate * 3, 0, 60), on, done); },
+      why: () => "Each step jumps right over the valley, and soon every landing is <b>higher</b> than the last. In real training you can't see the hill, only the loss curve. If it climbs like this one, try a smaller learning rate." },
+    { set(on) { use("bikes"); put(m.start); rise(on, () => {}); },
+      ask: "New data: bike rides for each hour of the day. This model draws <b>one hump</b> and learns its time and size. Where will the ball stop?",
+      choices: VALLEYS, answer: VALLEYS[0],
+      act(on, done) { walk(descend(hill, here, m.rate, 0, 60), on, done); },
+      why: () => "It's stuck in a <b>local minimum</b>: the lowest spot around, but not the lowest of all. Every way out goes up, so it never finds out that the evening valley is deeper." },
+    { set() { use("bikes"); hill.whole = 1; put(m.start); },
+      ask: "Same start, but now the ball keeps most of its speed, like a heavy ball. That's <b>momentum</b>. Where will it stop?",
+      choices: VALLEYS, answer: VALLEYS[1],
+      act(on, done) { walk(descend(hill, here, m.rate, KEEP, 160), on, done, true); },
+      why: () => "It rolls through the small valley, over the ridge and into the deep one. <b>Adam</b>, a very common way to train models, uses the same idea. It often helps, but it's no guarantee." }
+  ];
+
+  function ask() {
+    const r = ROUNDS[s.round], on = move();
+    if (r.tries) return hunt(r);
+    r.set(on);
+    stage.home();
+    hint("");
+    say(r.ask);
+    keys("three", ...r.choices.map(c => button(c, "surf", b => answer(c, b))));
+  }
+  function answer(choice, picked) {
+    if (busy) return;
+    const r = ROUNDS[s.round], ok = choice === r.answer;
+    stage.finish();
+    $("choices").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    if (picked) picked.className = "btn accent is-picked";
+    hill.arrows.forEach(a => { a.color = a.text === r.answer ? "lime" : a.text === choice ? "pink" : "white"; });
+    const on = move();
+    busy = true;
+    r.act(on, on(() => result(ok, ok ? "Right" : `It was: ${r.answer}`, r.why())));
+  }
+  function result(ok, text, why) {
+    busy = false;
+    s.total += 1;
+    if (ok) s.right += 1;
+    drawScore();
+    say(verdict(ok, text) + why);
+    const last = s.round === ROUNDS.length - 1;
+    const go = button(last ? "Now try it yourself" : `Next: ${s.round + 2} of ${ROUNDS.length}`, "accent", () => {
+      s.round += 1;
+      if (last) free(); else ask();
+    });
+    keys("one", go);
+    go.focus({ preventScroll: true });
+  }
+
+  // round 1: you are the computer, and you have a few tries
+  function hunt(r) {
+    use("penguins", true);
+    put(m.start);
+    hill.columns = [{ x: here[0], z: here[1], r: 0.22, up: 1 }];
+    s.left = r.tries; s.best = m.loss(...here);
+    stage.home();
+    hint("Tap the floor");
+    say(`Each dot is a real penguin: flipper length across, weight up. The blue line guesses the weight, but it's off by <b>${off(here)}</b>. <b>Tap the floor</b> to try other lines. Get under ${m.off(r.goal)} in ${r.tries} tries.`);
+    const nudge = (text, x, z) => button(text, "surf", () => attempt([here[0] + x, here[1] + z]));
+    keys("four", nudge("Flatter", -0.4, 0), nudge("Steeper", 0.4, 0), nudge("Higher", 0, -0.28), nudge("Lower", 0, 0.28));
+  }
+  function attempt(to) {
+    const r = ROUNDS[s.round];
+    if (busy || !s.left) return;
+    const far = Math.hypot(...to), on = move();
+    if (far > 0.95) to = to.map(v => v * 0.95 / far);
+    busy = true;
+    hint("");
+    const column = { x: to[0], z: to[1], r: 0.22, up: 0 };
+    hill.columns = hill.columns.filter(c => Math.hypot(c.x - to[0], c.z - to[1]) > 0.02).concat(column);
+    stage.tween(620, on(t => { column.up = 1 - (1 - t) ** 3; }));
+    hop(to, 640, on, () => {
+      const loss = m.loss(...here), better = loss < s.best;
+      busy = false;
+      s.left -= 1;
+      s.best = Math.min(s.best, loss);
+      const ok = loss < r.goal;
+      if (ok || !s.left) {
+        busy = true;
+        return rise(on, () => result(ok, ok ? `Only ${off(here)}` : "Out of tries",
+          "The whole hill: every possible line. How wrong it is has a name, the <b>loss</b>. This model has only <b>2 numbers</b>, so you could hunt by hand. Big ones have billions."));
+      }
+      const left = `${s.left} ${s.left === 1 ? "try" : "tries"} left.`;
+      say(s.left === r.tries - 1
+        ? `Off by <b>${off(here)}</b>. Every spot on the floor is one line: how steep, how high. The taller the tower, the more wrong that line is. ${left}`
+        : `Off by <b>${off(here)}</b>, ${better ? "your best so far" : "worse than your best"}. ${left} Look which way the tops slope.`);
+    });
+  }
+
+  // ---------- free play ----------
+  let drop, keep = 0;
+  const rate = () => { const [a, b] = m.rates; return a * (b / a) ** ($("rate").value / 200); };
+  function showRate() { $("rate-now").textContent = rate().toFixed(3); }
+  function setRate(v) { const [a, b] = m.rates; $("rate").value = Math.round(Math.log(v / a) / Math.log(b / a) * 200); showRate(); }
+
+  function go() {
+    const on = move();
+    Object.assign(hill, { trail: [], arrows: [], columns: [], whole: 1 });
+    curve = [];
+    ball.hidden = false;
+    put(drop);
+    hint("");
+    const d = descend(hill, drop, rate(), keep, 100);
+    busy = true;
+    say("Down it goes…");
+    walk(d, on, () => { busy = false; say(outcome(d)); }, keep > 0);
+  }
+  function outcome(d) {
+    const n = d.path.length - 1, end = d.path[n], steps = `<b>${n} ${n === 1 ? "step" : "steps"}</b>`;
+    const far = f => Math.hypot(end[0] - f.x, end[1] - f.z), valley = [...m.flags].sort((a, b) => far(a) - far(b))[0], close = far(valley) < 0.4;
+    if (d.end === "off") return `It flew off after ${steps}. Try a smaller learning rate.`;
+    if (d.end === "moving") return `Still moving after ${steps}, off by ${off(end)}. Try another learning rate.`;
+    if (close ? m.loss(...end) - m.loss(valley.x, valley.z) > 0.02 : Math.hypot(...hill.slope(...end)) > 0.3) return `The steps got so tiny that it stopped after ${steps}, still off by ${off(end)}. Try a bigger learning rate.`;
+    if (!close) return `It stopped after ${steps} where the ground is almost flat, off by ${off(end)}. Try another spot.`;
+    if (m === MODELS.bikes) return valley === m.flags[0]
+      ? `Stuck in the <b>morning valley</b>, off by ${off(end)}. The evening one goes down to ${m.off(hill.lowest)}. Try another spot${keep ? "" : ", or momentum"}.`
+      : `It found the <b>evening valley</b> after ${steps}, off by ${off(end)}. That's the deepest one.`;
+    return `At the lowest spot after ${steps}, off by ${off(end)}. ` + advice(n);
+  }
+  // the penguin hill is a plain bowl, so we know what would have been quicker
+  function advice(n) {
+    if (keep) {
+      const plain = descend(hill, drop, rate(), 0, 100), p = plain.path[plain.path.length - 1];
+      return plain.end === "rest" && m.loss(...p) - hill.lowest < 0.02 ? `Without momentum it takes ${plain.path.length - 1}.` : "Without momentum it doesn't make it in 100.";
+    }
+    if (n < 15) return "That's fast. Go a bit higher and see what breaks.";
+    return rate() > 0.165 ? "It keeps jumping across the valley, so a smaller learning rate is faster." : "Can a bigger learning rate do it faster?";
+  }
+  function free() {
+    move();
+    keys("one");
+    $("play").hidden = false;
+    const pick = key => { use(key, true); hill.whole = 1; drop = m.start; put(drop); setRate(m.rate); tools(); };
+    const press = (text, on, fn) => { const b = button(text, "surf", fn); b.setAttribute("aria-pressed", on); return b; };
+    const tools = () => $("tools").replaceChildren(
+      press("Penguins", m === MODELS.penguins, () => { move(); pick("penguins"); go(); }),
+      press("Bikes", m === MODELS.bikes, () => { move(); pick("bikes"); go(); }),
+      press("Momentum", keep > 0, () => { keep = keep ? 0 : KEEP; tools(); go(); }),
+      button("Random", "accent", () => { const a = Math.random() * 7, r = 0.45 + Math.random() * 0.45; drop = [Math.cos(a) * r, Math.sin(a) * r]; go(); }));
+    keep = 0;
+    pick("penguins");
+    stage.home();
+    hint("Tap the hill");
+    say(`${s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : ""}Your turn. <b>Tap the hill</b> to drop the ball, and slide the learning rate. What's the biggest one that still works?`);
+    note(true);
+  }
+  $("rate").addEventListener("input", showRate);
+  $("rate").addEventListener("change", go);
+
+  stage.onTouch = () => hint("");
+  stage.onTap = (id, x, y) => {
+    const spot = hill.hit(x, y);
+    if (!$("play").hidden) { if (spot) { drop = spot; go(); } return; }
+    if (busy) return stage.finish(); // in a hurry: jump to the end
+    if (ROUNDS[s.round].tries) { if (spot) attempt(spot); return; }
+    const arrow = hill.arrows.find(a => a.spot && Math.hypot(a.spot.x - x, a.spot.y - y) < a.spot.r + 10);
+    const key = arrow && [...$("choices").children].find(b => b.textContent === arrow.text && !b.disabled);
+    if (key) key.click();
+  };
+
+  function note(inFree) {
+    $("note").innerHTML = "The height is the average squared miss, worked out live from real data: 32 penguins (Horst, Hill and Gorman) and bike rides in Washington DC (Fanaee-T and Gama, CC BY 4.0). ";
+    if (inFree) {
+      $("note").insertAdjacentHTML("beforeend", 'In code, one step is: <b>number = number − learning rate × slope</b>. With billions of numbers nobody can draw the hill, and big models seem to get stuck less than this one. Next: <a href="../map.html?level=M">the Model Training topics</a>.');
+    } else {
+      const skip = button("Skip to free play", "", free);
+      skip.className = "reset";
+      $("note").append(skip);
+    }
+  }
+
+  function start() {
+    s = { round: 0, right: 0, total: 0 };
+    $("play").hidden = true;
+    drawScore();
+    note(false);
+    ask();
+  }
+  $("reset").addEventListener("click", start);
+  start();
+})();
+</script>
+</body>
+</html>

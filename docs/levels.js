@@ -52,6 +52,7 @@
     tfjs: ["Transformers.js docs", "https://huggingface.co/docs/transformers.js/index"],
 
     mapLesson: ["The meaning map on this site", "learn/04-embeddings.html"],
+    hillLesson: ["Downhill in the dark on this site", "learn/math-gradient.html"],
     embeddings: ["Hugging Face: getting started with embeddings", "https://huggingface.co/blog/getting-started-with-embeddings"],
     semantic: ["Sentence Transformers: semantic search", "https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"],
     mteb: ["Embedding model leaderboard", "https://huggingface.co/spaces/mteb/leaderboard"],
@@ -450,7 +451,7 @@
       tagline: "How models learn",
       goal: "See how a model learns by training a small one.",
       requires: 1, branch: "Math", badge: "Training Arc",
-      learn: { title: "Watch a network learn", desc: "Fit a line by hand, then step through one training step." },
+      learn: { title: "Downhill in the dark", desc: "Fit a line by hand, then watch the computer find it, step by step.", page: "learn/math-gradient.html" },
       build: {
         title: "Train a tiny model",
         desc: "A notebook you can explain.",
@@ -461,7 +462,7 @@
       topics: [
         core("math.vectors", "Vectors and matrices", "Lists and grids of numbers, and how multiplying by them moves things.", "You predict what a 2×2 matrix does to a square.", R.linear),
         core("math.probability", "Probability", "Chances and how they are spread, which is how a model picks the next token.", "You can turn a list of scores into probabilities.", R.probability),
-        core("math.gradient", "Loss and gradient descent", "Measure how wrong the model is, then nudge its numbers downhill.", "You fit a line and plot the loss falling.", R.networks),
+        core("math.gradient", "Loss and gradient descent", "Measure how wrong the model is, then nudge its numbers downhill.", "You fit a line and plot the loss falling.", R.hillLesson, R.networks),
         core("math.networks", "Neural networks", "Layers of simple sums and bends that learn patterns.", "You can follow one input through a tiny network by hand.", R.networks, R.zeroToHero),
         core("math.pytorch", "PyTorch", "A widely used library for building and training models.", "You write a training loop that runs.", R.pytorch),
         core("math.attention", "Transformers and attention", "How a model decides which earlier words matter for the next one.", "You can explain it with one drawing.", R.transformer),

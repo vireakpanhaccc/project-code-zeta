@@ -5,6 +5,10 @@
    var stage = ZetaSpace.stage(canvas);
    stage.balls.push({ id: 'dog', at: [0, 0.2, 0], color: 'orange', label: 'dog' });
    stage.wake();
+
+   Options, as the second argument: home, the view to start from and return to;
+   sway, to rock this many radians each way, once, instead of turning round and round;
+   room, to stand on the right and leave this share of the width free (view.left, in pixels).
 */
 (function () {
   'use strict';
@@ -80,14 +84,15 @@
   }
 
   // ---------- the stage ----------
-  function stage(canvas) {
+  function stage(canvas, opts) {
     var ctx = canvas.getContext('2d');
     var still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    var HOME = { yaw: 0.45, pitch: 0.3, zoom: 1, at: [0, 0, 0] };
-    var cam = { yaw: HOME.yaw, pitch: HOME.pitch, zoom: 1, at: [0, 0, 0] };
-    var view = { w: 0, h: 0, cx: 0, cy: 0, unit: 1 };
+    opts = opts || {};
+    var HOME = opts.home || { yaw: 0.45, pitch: 0.3, zoom: 1, at: [0, 0, 0] };
+    var cam = { yaw: HOME.yaw, pitch: HOME.pitch, zoom: HOME.zoom, at: HOME.at };
+    var view = { w: 0, h: 0, cx: 0, cy: 0, unit: 1, left: 0 };
     var colors = {}, tweens = [], widths = {}, camMove = null;
-    var running = false, last = 0, spinning = !still, flick = 0, hover = null, painted = [];
+    var running = false, last = 0, clock = 0, spinning = !still, flick = 0, hover = null, painted = [];
 
     var me = {
       balls: [],        // { id, at, color, label, size, fresh, hidden }
@@ -96,9 +101,11 @@
       focus: null,      // ids to show clearly while the rest fades, the main one first; null shows everything
       notes: {},        // id: a score to show beside the label
       overlay: null,    // function (ctx, view, colors): painted last, over everything
-      onTap: null, onTouch: null,
+      land: null,       // something standing on the turntable: { paint(ctx, cam, view, colors), height(x, z), hides(point) }
+      onTap: null,      // function (id, x, y): the ball that was tapped, if any, and where on the canvas
+      onTouch: null,
       cam: cam, view: view, still: still,
-      wake: wake, tween: tween, finish: finish, look: look, home: home, size: size,
+      wake: wake, tween: tween, finish: finish, look: look, moveTo: moveTo, home: home, size: size,
       ball: function (id) { return me.balls.filter(function (b) { return b.id === id; })[0]; },
       from: function (x, y, z) { return unproject(x, y, z, cam, view); },
       box: box, font: font, css: css, mix: blend
@@ -118,7 +125,14 @@
       if (canvas.height !== Math.round(h * sharp)) canvas.height = Math.round(h * sharp);
       ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
       view.unit = Math.min(w / 2.5, h / 2.4);
-      view.w = w; view.h = h; view.cx = w / 2; view.cy = h / 2 - view.unit * 0.2;
+      view.w = w; view.h = h; view.cx = w / 2;
+      if (opts.room) {
+        var half = RIM * HOME.zoom * 1.03; // half of the turntable
+        view.unit = Math.min(view.unit, w * (1 - opts.room) / half / 2);
+        view.cx = w - view.unit * half - 6;
+        view.left = view.cx - view.unit * half;
+      }
+      view.cy = h / 2 - view.unit * 0.2;
       wake();
     }
 
@@ -132,11 +146,19 @@
       var dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
       last = now;
       tweens.slice().forEach(function (t) { step(t, dt * 1000); });
-      if (spinning && !me.focus) cam.yaw += dt * 0.16;
+      var idle = turning();
+      if (idle) {
+        clock += dt;
+        cam.yaw += opts.sway ? opts.sway * Math.cos(clock * 0.6) * 0.6 * dt : dt * 0.16;
+      }
       if (Math.abs(flick) > 0.02) { cam.yaw += flick * dt; flick *= Math.pow(0.04, dt); } else flick = 0;
       var moving = draw(dt);
-      if (tweens.length || flick || moving || (spinning && !me.focus)) window.requestAnimationFrame(frame);
+      if (tweens.length || flick || moving || idle) window.requestAnimationFrame(frame);
       else running = false;
+    }
+    // the slow turn while nobody touches it; rocking waits for anything that moves, and ends after one round
+    function turning() {
+      return spinning && !me.focus && !(opts.sway && (tweens.length || clock * 0.6 >= TAU));
     }
     function step(t, ms) {
       t.age += ms;
@@ -172,7 +194,7 @@
         cam.pitch = a.pitch + (to.pitch - a.pitch) * k;
         cam.zoom = a.zoom + (to.zoom - a.zoom) * k;
         cam.at = blend(a.at, to.at, k);
-      }, function () { camMove = null; });
+      }, function () { camMove = null; clock = 0; }); // the rocking starts again from here
     }
     // turn to these balls
     function look(ids, ms) {
@@ -180,7 +202,9 @@
       if (points.length) moveTo(bestView(points, cam, view), ms || 900);
     }
     function home(ms) {
-      moveTo({ yaw: cam.yaw, pitch: HOME.pitch, zoom: 1, at: HOME.at }, ms || 700);
+      // back to a lesson's own view, the short way round
+      var back = opts.home ? Math.atan2(Math.sin(HOME.yaw - cam.yaw), Math.cos(HOME.yaw - cam.yaw)) : 0;
+      moveTo({ yaw: cam.yaw + back, pitch: HOME.pitch, zoom: HOME.zoom, at: HOME.at }, ms || 700);
     }
 
     // ---------- painting ----------
@@ -310,12 +334,13 @@
     function names(shown, dt) {
       var px = view.w < 560 ? 12.5 : 15.5, f = font(px, 600), small = font(view.w < 560 ? 11 : 14, 700), moving = false, placed = [];
       me.signs.forEach(function (g) {
-        var s = project([Math.sin(g.angle) * RIM, FLOOR - 0.03, Math.cos(g.angle) * RIM], cam, view);
+        var at = [Math.sin(g.angle) * RIM, FLOOR - 0.03, Math.cos(g.angle) * RIM], s = project(at, cam, view);
         var w = width(g.text.toUpperCase(), small) + 14, h = px + 7;
         g.box = { x: clamp(s.x - w / 2, 3, view.w - w - 3), y: clamp(s.y - h / 2, 3, view.h - h - 3), w: w, h: h, z: s.z };
+        g.behind = !!me.land && s.z <= -0.6 && me.land.hides(at);
       });
       if (!me.focus) me.signs.slice().sort(function (a, b) { return b.box.z - a.box.z; }).forEach(function (g) {
-        var clash = placed.some(function (o) { return overlap(g.box, o, 2); });
+        var clash = g.behind || placed.some(function (o) { return overlap(g.box, o, 2); });
         fade(g, clash ? 0 : 1);
         if (!clash) placed.push(g.box);
       }); else me.signs.forEach(function (g) { fade(g, 0); });
@@ -340,7 +365,7 @@
       function fade(o, to) {
         var from = o.shown || 0;
         o.shown = still || Math.abs(to - from) < 0.03 ? to : from + (to - from) * (1 - Math.pow(0.0005, dt));
-        if (o.shown !== to) moving = true;
+        if (o.shown !== from) moving = true; // signs are painted before this, so they need one more frame
       }
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       shown.forEach(function (s) {
@@ -352,11 +377,11 @@
       ctx.globalAlpha = 1;
       return moving;
     }
-    function signs() {
+    function signs(front) {
       var small = font(view.w < 560 ? 11 : 14, 700);
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       me.signs.forEach(function (g) {
-        if (!g.shown || !g.box) return;
+        if (!g.shown || !g.box || (me.land && front !== g.box.z > -0.6)) return; // the far ones stand behind the land
         ctx.globalAlpha = g.shown;
         box(g.box.x, g.box.y, g.box.w, g.box.h, 6); ctx.fillStyle = css(colors[g.color]); ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = css(colors['c-ink']); ctx.stroke();
@@ -374,11 +399,13 @@
         var s = project(b.at, cam, view), lit = !me.focus || me.focus.indexOf(b.id) >= 0;
         s.b = b; s.lit = lit;
         s.r = Math.max(3, BALL * (b.size || 1) * s.scale * (b.id === hover ? 1.18 : 1));
-        s.haze = me.focus ? (lit ? 0 : 0.8) : clamp((0.9 - s.z) / 3.4, 0, 0.6);
+        s.haze = me.focus ? (lit ? 0 : 0.8) : me.land ? 0 : clamp((0.9 - s.z) / 3.4, 0, 0.6);
         return s;
       });
+      if (me.land) { signs(false); me.land.paint(ctx, cam, view, colors); }
       all.forEach(function (s) {
-        var f = project([s.b.at[0], FLOOR, s.b.at[2]], cam, view), r = s.r * f.scale / s.scale;
+        var under = me.land ? me.land.height(s.b.at[0], s.b.at[2]) : FLOOR;
+        var f = project([s.b.at[0], under, s.b.at[2]], cam, view), r = s.r * f.scale / s.scale;
         ctx.beginPath(); ctx.ellipse(f.x, f.y, r, Math.max(0.5, r * Math.sin(Math.max(0.05, cam.pitch))), 0, 0, TAU);
         ctx.fillStyle = css([0, 0, 0], (s.lit && me.focus ? 0.4 : 0.14) * (night ? 1.9 : 1)); ctx.fill();
         if (s.lit && me.focus) {
@@ -386,7 +413,7 @@
           ctx.lineWidth = 1.5; ctx.strokeStyle = css(colors['c-ink'], 0.35); ctx.stroke(); ctx.setLineDash([]);
         }
       });
-      signs();
+      signs(true);
       all.sort(function (a, b) { return a.z - b.z; });
       var lit = all.filter(function (s) { return s.lit; });
       if (me.focus) all.forEach(function (s) { if (!s.lit) paintBall(s); });
@@ -457,7 +484,7 @@
       canvas.style.cursor = '';
       if (e.type === 'pointerup' && start && !start.moved) {
         var id = under(start.x, start.y, e.pointerType === 'mouse' ? 8 : 18);
-        if (me.onTap) me.onTap(id);
+        if (me.onTap) me.onTap(id, start.x, start.y);
       } else if (start && start.moved && !still && e.timeStamp - start.last < 60) flick = clamp(start.speed || 0, -6, 6);
       start = null; pinch = gap();
       wake();
@@ -498,7 +525,7 @@
   }
 
   window.ZetaSpace = {
-    stage: stage,
+    FLOOR: FLOOR, EYE: EYE, stage: stage,
     turn: turn, unturn: unturn, project: project, unproject: unproject, bestView: bestView,
     ease: ease, smooth: smooth, mix: blend, clamp: clamp
   };

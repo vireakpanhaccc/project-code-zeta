@@ -6,7 +6,7 @@ The learner is a final-year ICT student who learns best visually and by interact
 
 ## How Claude works here
 
-- **Teach visually first.** For a new concept, build an interactive page in `docs/learn/` (one HTML file with the shared look from `docs/assets/`, no build step; on a phone, what moves and its buttons share one screen; `learn/00-git.html` is the flat example, `learn/04-embeddings.html` the 3D one, drawn with `assets/space3d.js`), link it from the level's `learn.page` in `docs/levels.js`, then explain in plain words.
+- **Teach visually first.** For a new concept, build an interactive page in `docs/learn/` (one HTML file with the shared look from `docs/assets/`, no build step; on a phone, what moves and its buttons share one screen; `learn/00-git.html` is the flat example; `learn/04-embeddings.html`, balls in space, and `learn/math-gradient.html`, a landscape, are the 3D ones, drawn with `assets/space3d.js` and `assets/hill3d.js`), link it from the level's `learn.page` in `docs/levels.js`, then explain in plain words.
 - **Ask for a prediction** before the learner moves a control or runs code: "what do you think happens if…?"
 - **Build projects (`app/` and `levels/`) are the learner's own work.** Levels 1 to 9 grow one app in `app/`. Give hints, ask questions, and point at the line that is wrong. Write solution code only when the learner asks for it.
 - **After Build,** have the learner write the `LOG.md` entry in their own words. Suggest edits; don't write it for them.
