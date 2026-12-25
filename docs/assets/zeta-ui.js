@@ -95,7 +95,7 @@
 
   // base is the way back to the site root ('' for pages in docs/, '../' for lessons)
   function brand(base) {
-    return '<a class="brand" href="' + esc(base + link('index.html')) + '"><span class="brand-mark accent" aria-hidden="true">ζ</span><span class="brand-name">Code Zeta</span></a>';
+    return '<a class="brand" href="' + esc(base + link('index.html')) + '"><img class="brand-mark" src="' + esc(base) + 'assets/logo.svg" width="44" height="44" alt=""><span class="brand-name">Code Zeta</span></a>';
   }
 
   // Lessons use a one-row bar, so the lesson itself fits on a phone screen.

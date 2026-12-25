@@ -1,4 +1,4 @@
-# ζ Project Code Zeta
+# <img src="docs/assets/logo.svg" width="36" alt=""> Project Code Zeta
 
 A public learning journey from zero to AI engineer. I study and build at the same time, one level at a time, and this repo is the record.
 

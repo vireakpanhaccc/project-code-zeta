@@ -73,6 +73,16 @@ function rendered(script, opts) {
   return { els, ctx, html };
 }
 
+test('every page and both top bars use the logo', () => {
+  for (const f of htmlFiles) {
+    assert.match(fs.readFileSync(f, 'utf8'), /<link rel="icon" href="(\.\.\/)?assets\/logo\.svg"/, path.relative(DOCS, f));
+  }
+  const { els, ctx } = rendered('assets/home.js');
+  assert.match(els.topbar.innerHTML, /<img class="brand-mark" src="assets\/logo\.svg"/);
+  ctx.ZetaUI.lessonBar('../'); // lessons sit one folder deeper
+  assert.match(els.topbar.innerHTML, /<img class="brand-mark" src="\.\.\/assets\/logo\.svg"/);
+});
+
 test('Home renders real progress (a fresh start)', () => {
   const { els, html } = rendered('assets/home.js');
   assert.match(html, /Level 0 is waiting\./);
