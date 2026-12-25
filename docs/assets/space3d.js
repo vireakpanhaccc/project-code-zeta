@@ -101,7 +101,8 @@
       focus: null,      // ids to show clearly while the rest fades, the main one first; null shows everything
       notes: {},        // id: a score to show beside the label
       overlay: null,    // function (ctx, view, colors): painted last, over everything
-      land: null,       // something standing on the turntable: { paint(ctx, cam, view, colors), height(x, z), hides(point) }
+      land: null,       // something standing on the turntable: { paint(ctx, cam, view, colors), height(x, z), hides(point) },
+                        // with base(ctx, cam, view, colors) if some of it is underneath, and pick(x, y, reach) if it can be tapped
       onTap: null,      // function (id, x, y): the ball that was tapped, if any, and where on the canvas
       onTouch: null,
       cam: cam, view: view, still: still,
@@ -393,6 +394,7 @@
     function draw(dt) {
       if (!view.w) return false;
       ctx.clearRect(0, 0, view.w, view.h);
+      if (me.land && me.land.base) me.land.base(ctx, cam, view, colors);
       turntable();
       var night = colors['c-surface'][0] < 128; // shadows need more weight on a dark floor
       var all = me.balls.filter(function (b) { return !b.hidden; }).map(function (b) {
@@ -436,6 +438,7 @@
       wake();
     }
     function under(x, y, reach) {
+      if (me.land && me.land.pick) return me.land.pick(x, y, reach);
       var best = null;
       painted.forEach(function (s) {
         if (me.focus && !s.lit) return;
@@ -525,7 +528,7 @@
   }
 
   window.ZetaSpace = {
-    FLOOR: FLOOR, EYE: EYE, stage: stage,
+    FLOOR: FLOOR, RIM: RIM, EYE: EYE, stage: stage,
     turn: turn, unturn: unturn, project: project, unproject: unproject, bestView: bestView,
     ease: ease, smooth: smooth, mix: blend, clamp: clamp
   };

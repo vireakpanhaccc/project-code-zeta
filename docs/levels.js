@@ -53,6 +53,7 @@
 
     mapLesson: ["The meaning map on this site", "learn/04-embeddings.html"],
     hillLesson: ["Downhill in the dark on this site", "learn/math-gradient.html"],
+    lookLesson: ["Look who's talking on this site", "learn/math-attention.html"],
     embeddings: ["Hugging Face: getting started with embeddings", "https://huggingface.co/blog/getting-started-with-embeddings"],
     semantic: ["Sentence Transformers: semantic search", "https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"],
     mteb: ["Embedding model leaderboard", "https://huggingface.co/spaces/mteb/leaderboard"],
@@ -465,7 +466,7 @@
         core("math.gradient", "Loss and gradient descent", "Measure how wrong the model is, then nudge its numbers downhill.", "You fit a line and plot the loss falling.", R.hillLesson, R.networks),
         core("math.networks", "Neural networks", "Layers of simple sums and bends that learn patterns.", "You can follow one input through a tiny network by hand.", R.networks, R.zeroToHero),
         core("math.pytorch", "PyTorch", "A widely used library for building and training models.", "You write a training loop that runs.", R.pytorch),
-        core("math.attention", "Transformers and attention", "How a model decides which earlier words matter for the next one.", "You can explain it with one drawing.", R.transformer),
+        core("math.attention", "Transformers and attention", "How a model decides which earlier words matter for the next one.", "You can explain it with one drawing.", R.lookLesson, R.transformer),
         extra("math.fine-tuning", "Fine-tuning an open model", "Continue training a model on your own examples.", R.fineTuning),
         extra("math.lora", "LoRA", "A cheaper way to fine-tune that trains only small added parts.", R.peft),
         extra("math.quantisation", "Quantisation", "Storing a model's numbers with less precision, so it is smaller and often faster.", R.quantization)

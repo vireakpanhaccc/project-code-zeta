@@ -20,21 +20,10 @@
   @media (max-width: 359px), (max-height: 500px) and (max-width: 740px) { .keys.four { grid-template-columns: 1fr 1fr; } }
   .btn[aria-pressed="true"] { background: var(--lime); color: #111; }
 
-  /* free play: how big the steps are */
-  .rate { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 700; }
-  .rate output { min-width: 3.4em; font-family: var(--font-mono); }
-  .rate input { flex: 1; min-width: 0; height: 40px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
-  .rate input::-webkit-slider-runnable-track { height: 12px; border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(90deg, var(--lime), var(--accent), var(--pink)); }
-  .rate input::-moz-range-track { height: 6px; border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(90deg, var(--lime), var(--accent), var(--pink)); }
-  .rate input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border: 3px solid #111; border-radius: 50%; background: var(--blue); }
-  .rate input::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid #111; border-radius: 50%; background: var(--blue); }
-  .rate input:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; border-radius: 10px; }
-
   @media (min-width: 900px) {
     .space-hint { right: auto; left: 14px; top: auto; bottom: 14px; }
     .keys.four { gap: 10px; }
     .keys.four .btn { font-size: 15px; }
-    .rate { min-height: 56px; font-size: 16px; }
   }
 </style>
 </head>

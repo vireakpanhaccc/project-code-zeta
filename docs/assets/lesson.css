@@ -50,6 +50,20 @@
 .space-hint { position: absolute; right: 8px; top: 8px; padding: 3px 9px; background: var(--c-ink); color: var(--c-on-ink); border-radius: 8px; font-size: 12px; font-weight: 700; pointer-events: none; transition: opacity .3s; }
 .space-hint.gone { opacity: 0; }
 
+/* a word to type, and a number to slide */
+.type { display: flex; gap: 8px; }
+.type input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 3px solid var(--line); border-radius: 12px; background: var(--c-inset); color: inherit; font: 600 16px var(--font-body); }
+.type input:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+.type .btn { min-height: 44px; padding: 0 14px; font-size: 14px; }
+.rate { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 700; }
+.rate output { min-width: 3.4em; font-family: var(--font-mono); }
+.rate input { flex: 1; min-width: 0; height: 40px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+.rate input::-webkit-slider-runnable-track { height: 12px; border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(90deg, var(--lime), var(--accent), var(--pink)); }
+.rate input::-moz-range-track { height: 6px; border: 3px solid var(--line); border-radius: 999px; background: linear-gradient(90deg, var(--lime), var(--accent), var(--pink)); }
+.rate input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border: 3px solid #111; border-radius: 50%; background: var(--blue); }
+.rate input::-moz-range-thumb { width: 22px; height: 22px; border: 3px solid #111; border-radius: 50%; background: var(--blue); }
+.rate input:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; border-radius: 10px; }
+
 .lesson-3d .keys .btn { line-height: 1.15; }
 .lesson-3d .feedback { text-wrap: pretty; }
 .lesson-3d .keys .btn.is-picked { transform: none; box-shadow: none; }
@@ -61,6 +75,9 @@
   .space canvas { height: clamp(400px, 66vh, 720px); }
   .space-hint { right: 14px; top: 14px; padding: 5px 12px; font-size: 14px; }
   .lesson-3d .controls { min-height: 250px; }
+  .type input, .type .btn { min-height: 56px; }
+  .type .btn { padding: 0 20px; font-size: 16px; }
+  .rate { min-height: 56px; font-size: 16px; }
 }
 /* a phone on its side: the stage left, the buttons right */
 @media (max-height: 500px) and (min-width: 600px) and (max-width: 899px) {

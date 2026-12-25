@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Training · Look who's talking</title>
+<meta name="description" content="Words stand round a 3D table and look at each other: attention, query and key, heads, layers and the transformer. Real numbers from a real model.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/logo-180.png">
+<script>(function(){var t;try{t=localStorage.getItem('zeta-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/zeta.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  .btn[aria-pressed="true"] { background: var(--lime); color: #111; }
+  #play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .dials { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .dials .rate { flex-wrap: wrap; justify-content: space-between; gap: 0 6px; }
+  .dials .rate output { min-width: 0; }
+  .dials .rate input { flex: 1 0 100%; }
+  .dials .rate input::-webkit-slider-runnable-track { background: var(--c-inset); }
+  .dials .rate input::-moz-range-track { background: var(--c-inset); }
+  @media (min-width: 900px) { #play { gap: 14px; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="lesson lesson-3d">
+  <header id="topbar"><a class="link" href="../map.html">← Roadmap</a></header>
+  <main id="main" tabindex="-1">
+    <div class="lesson-head">
+      <div class="lesson-meta">
+        <span class="tag">Spin-off<span class="wide"> · Model Training</span></span>
+        <span class="score">Guesses right: <strong id="score">0 / 0</strong><button type="button" class="reset" id="reset">Start over</button></span>
+      </div>
+      <h1>Look who's talking</h1>
+      <p class="lesson-intro">How a model works out what each word means.</p>
+    </div>
+
+    <section class="space surf" aria-label="The table">
+      <canvas id="space" tabindex="0" role="img" aria-label="The words of a sentence stand on poles round a 3D table. One word has eyes, and beams run from it to the words it looks at: the thicker the beam, the longer the look. The arrow keys turn the table, plus and minus zoom, and Enter hands the eyes to the next word."></canvas>
+      <p class="space-hint" id="hint">Drag to turn</p>
+    </section>
+
+    <div class="lesson-side">
+      <section class="card surf controls" aria-label="Your guess">
+        <p class="feedback" id="feedback" aria-live="polite">This lesson needs JavaScript to draw the table.</p>
+        <div class="keys three" id="choices"></div>
+        <div id="play" hidden>
+          <div class="keys two" id="modes"></div>
+          <form class="type" id="type">
+            <label class="sr" for="word">The cat ate the fish because it was…</label>
+            <input id="word" type="text" maxlength="24" placeholder="…because it was" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+            <button type="submit" class="btn accent">Look</button>
+          </form>
+          <div class="dials" id="dials">
+            <label class="rate"><span>Layer</span><output id="layer-now"></output><input type="range" id="layer" min="1" max="12" step="1"></label>
+            <label class="rate"><span>Head</span><output id="head-now"></output><input type="range" id="head" min="1" max="12" step="1"></label>
+          </div>
+        </div>
+      </section>
+      <p class="small" id="note"></p>
+    </div>
+  </main>
+</div>
+
+<script src="../assets/zeta-ui.js"></script>
+<script src="../assets/space3d.js"></script>
+<script src="../assets/words3d.js"></script>
+<script src="math-attention-data.js"></script>
+<script>
+if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
+
+(() => {
+  const DATA = window.ZETA_LOOKS;
+  if (!DATA || !window.ZetaWords) return;
+  const $ = id => document.getElementById(id);
+  const { mix, ease, smooth, clamp } = ZetaSpace;
+
+  // ---------- the numbers ----------
+  const CAT = DATA.cat.words, N = CAT.length, IT = CAT.indexOf("it"), LAST = CAT.indexOf("hungry");
+  // a stretch of the data as shares of a look, 0 to 1
+  const shares = (text, from = 0, n = N) => Array.from({ length: n }, (_, i) => parseInt(text.substr((from + i) * 2, 2), 16) / 100);
+  // where a word looks, in one head of one layer
+  const looks = (layer, head, who) => shares(DATA.cat.looks[layer - 1], ((head - 1) * N + who) * N);
+  // where "it" looks when the sentence ends with this word
+  const ending = word => shares(DATA.it.ends[word]);
+  const pct = v => `${Math.round(v * 100)}%`;
+  const theCat = row => row[1] + row[2], theFish = row => row[4] + row[5];
+
+  // the other sentence, without its marks: start, full stop and end
+  const KEYS = DATA.keys.words.slice(1, -2), BLANK = KEYS.indexOf("___");
+  // for every layer: the best guess if the model stopped there, and where the blank looks
+  const floors = run => DATA.keys[run].map(([guess, , row], k) => {
+    const look = shares(row, 1, KEYS.length);
+    look[BLANK] = 0;
+    if (guess === ",") guess = "“,”";
+    return { guess, look, color: { was: "pink", were: "lime" }[guess] || "", text: `${k + 1} · ${guess}` };
+  });
+
+  // ---------- the scene ----------
+  const HOME = { yaw: -0.16, pitch: 0.5, zoom: 1.2, at: [0, -0.42, 0] };
+  const CLIMB = { yaw: -0.16, pitch: 0.4, zoom: 1.04, at: [0, -0.62, 0] }; // further back, so the floors under the table show
+  const stage = ZetaSpace.stage($("space"), { home: HOME, sway: 0.08 });
+  const table = stage.land = ZetaWords.make(stage);
+  const COLOR = { cat: "orange", fish: "blue", keys: "lime", cabinet: "pink" };
+  let s, busy = false, turn = 0;
+
+  function seat(list) {
+    table.words = list.map(text => ({ text, color: COLOR[text] || "", small: text === "start" || text === "end" }));
+    Object.assign(table, { eyes: -1, shares: [], grow: 0, flow: 0, mixed: 0, plain: false, numbers: true, floors: [], newest: 1 });
+  }
+  // Every new move gets a number. Steps left over from an older move see that it changed, and stop.
+  function move() {
+    const mine = ++turn;
+    busy = false;
+    return fn => (...args) => { if (mine === turn) fn(...args); };
+  }
+
+  // a word gets the eyes and looks round
+  function look(who, row, on, done) {
+    const open = () => {
+      Object.assign(table, { eyes: who, shares: row, grow: 0, flow: 0, mixed: 0 });
+      stage.tween(700, on(t => { table.grow = ease(t); }), on(done));
+    };
+    const was = table.grow;
+    if (table.eyes < 0 || !was) return open();
+    stage.tween(160, on(t => { table.grow = was * (1 - t); }), on(open));
+  }
+  // it takes in what it saw
+  function take(on, done) {
+    stage.tween(1100, on(t => { table.flow = t; table.mixed = smooth(clamp(t * 1.5 - 0.5, 0, 1)); }), on(() => { table.flow = 0; done(); }));
+  }
+  // a sign turns over, with another word on its back
+  function rename(i, text, on, done) {
+    const w = table.words[i];
+    if (w.text === text) return done();
+    stage.tween(480, on(t => { w.turn = t; if (t >= 0.5) w.text = text; }), on(() => { w.turn = 0; done(); }));
+  }
+
+  // one layer after another: the blank looks, everyone thinks, and the table goes up a floor
+  function climb(list, to, ms, on, done) {
+    const k = table.floors.length, f = list[k], blank = table.words[BLANK];
+    if (k >= to) return done();
+    const from = k ? table.shares : f.look.map(() => 0);
+    table.eyes = BLANK; table.grow = 1;
+    stage.tween(ms * 0.55, on(t => { table.shares = mix(from, f.look, smooth(t)); }), on(() => {
+      table.floors.push(f); table.newest = 0;
+      stage.tween(ms * 0.45, on(t => {
+        table.newest = smooth(t);
+        table.words.forEach(w => { w.hop = Math.sin(t * Math.PI) * 0.12; });
+        if (t >= 0.5) { blank.text = f.guess; blank.color = f.color; }
+      }), on(() => climb(list, to, ms, on, done)));
+    }));
+  }
+  // step back until the whole tower shows
+  function stepBack(on, done) {
+    const high = table.floors.length * table.STOREY;
+    stage.moveTo({ yaw: HOME.yaw, pitch: 0.24, zoom: 0.74, at: [0, ZetaSpace.FLOOR + 0.3 - high / 2, 0] }, 1100);
+    stage.tween(1100, on(t => { table.grow = 1 - t; table.words.forEach((w, i) => { if (i !== BLANK && w.text !== "keys") w.gone = t; }); }), on(done));
+  }
+
+  // ---------- the lesson ----------
+  const say = html => { $("feedback").innerHTML = html; };
+  const verdict = (ok, text) => `<span class="verdict ${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text}</span> `;
+  function button(text, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn " + cls; b.textContent = text;
+    b.addEventListener("click", () => fn(b));
+    return b;
+  }
+  function keys(cls, ...buttons) { $("choices").className = "keys " + cls; $("choices").replaceChildren(...buttons); }
+  function hint(text) { $("hint").textContent = text; $("hint").classList.toggle("gone", !text); }
+  function drawScore() { $("score").textContent = `${s.right} / ${s.total}`; }
+
+  // Each round: set up the scene, ask, then act out the answer.
+  const NEXT = [3, 10]; // the layer and head that look at the next word
+  const REAL = "The looks are real, from the model BERT (Google, 2018).";
+  const RULE = `${REAL} This is head ${DATA.it.head} of layer ${DATA.it.layer}. “start” and “end” are marks the model adds.`;
+  const TOWER = REAL + " Every beam is the longest look from that floor's 12 heads; looks at the full stop and the end marks are left out. The guess is what the model would say if it stopped there.";
+  const ROUNDS = [
+    { set() { seat(CAT); table.eyes = IT; },
+      ask: "<b>The cat ate the fish because it was hungry.</b> Each word can look at the others. Which word does <b>“it”</b> look at most?", note: RULE,
+      choices: ["cat", "fish", "hungry"], answer: "cat",
+      act(on, done) { look(IT, ending("hungry"), on, () => take(on, done)); },
+      why: () => `“it” gives <b>cat</b> ${pct(ending("hungry")[2])} of its attention and takes in what it saw, so this “it” now means the cat. That's <b>attention</b>: every word gathers what it needs from the others.` },
+    { set(on) {
+        seat(CAT);
+        Object.assign(table, { eyes: IT, shares: ending("hungry"), grow: 1, mixed: 1 });
+        stage.tween(400, on(t => { table.grow = table.mixed = 1 - t; }), on(() => rename(LAST, "fresh", on, () => {})));
+      },
+      ask: "Now the last word changes: the cat ate the fish because it was <b>fresh</b>. Which word does <b>“it”</b> look at now?", note: RULE,
+      choices: ["cat", "fish", "fresh"], answer: "fish",
+      act(on, done) { look(IT, ending("fresh"), on, () => take(on, done)); },
+      why: () => "“it” asks a question (its <b>query</b>). Every word holds up a label (its <b>key</b>). The better they match, the longer the look. Nobody wrote that rule: the model learned it by filling in blanks, billions of times." },
+    { set(on) { seat(CAT); look(2, looks(...NEXT, 2), on, () => {}); }, tap: NEXT,
+      ask: "That was 1 of this model's <b>144 heads</b>. Each one looks for something else. <b>Tap a few words</b> to see what this one does. Where does it always look?",
+      note: `${REAL} This is head ${NEXT[1]} of layer ${NEXT[0]}.`,
+      choices: ["The word before", "The word after", "The longest word"], answer: "The word after",
+      act(on, done) {
+        const next = i => {
+          if (i > N - 2) return done();
+          Object.assign(table, { eyes: i, shares: looks(...NEXT, i), grow: 0, mixed: 0 });
+          stage.tween(260, on(t => { table.grow = ease(t); }), on(() => next(i + 1)));
+        };
+        next(1);
+      },
+      why: () => "Every word looks only at the next one (the grey marks don't count). Another head finds the word before, another links “ate” to “fish”. Most are harder to read, but together they notice a lot." },
+    { set(on) { seat(KEYS); table.numbers = false; climb(floors("floors"), 6, 760, on, () => {}); }, view: CLIMB,
+      ask: "<b>The keys to the cabinet ___ on the table.</b> The words look, think, then go <b>up a floor</b> and do it again. On floor 6 of 12 the model would say <b>was</b>. What does it say at the top?", note: TOWER,
+      choices: ["was", "were", "lay"], answer: "were",
+      act(on, done) { climb(floors("floors"), 12, 760, on, () => stepBack(on, done)); },
+      why: () => "The <b>keys</b> were on the table, not the cabinet. It took 9 floors of looking and thinking to get that. A tower like this is called a <b>transformer</b>: the T in ChatGPT." },
+    { set(on) {
+        seat(KEYS);
+        table.numbers = false;
+        table.eyes = BLANK;
+        const w = table.words[KEYS.indexOf("keys")];
+        stage.tween(500, on(t => { w.shut = t; }));
+      }, view: CLIMB, note: TOWER,
+      ask: "Now <b>keys</b> is covered: no other word may look at it. What does the top floor say?",
+      choices: ["was", "were", "Nothing"], answer: "was",
+      act(on, done) { climb(floors("hidden"), 12, 420, on, () => stepBack(on, done)); },
+      why: () => "Looking is the <b>only</b> way words can share anything, so the news about “keys” never arrives. Cover it for the blank alone, and it still says “were”: the other words looked, and pass it on." },
+    { set() { seat(CAT); table.eyes = IT; table.words.forEach((w, i) => { w.ghost = i > IT ? 1 : 0; }); },
+      ask: "This model sees the whole sentence at once. A chat model writes one word at a time, so a word can only look <b>back</b>. Can <b>“it”</b> be sure yet who it means?",
+      note: "This round is a drawing: where a word may look, not how much it does. The looks before it are real, from the model BERT (Google, 2018).",
+      choices: ["Yes, the cat", "Yes, the fish", "Not yet"], answer: "Not yet",
+      act(on, done) {
+        table.plain = true;
+        const back = i => CAT.map((_, k) => k && k < i ? 1 : 0);
+        const next = i => {
+          if (i > LAST) return done();
+          stage.tween(300, on(t => { table.words[i].ghost = 1 - t; }), on(() => look(i, back(i), on, on(() => next(i + 1)))));
+        };
+        look(IT, back(IT), on, () => next(IT + 1));
+      },
+      why: () => "Hungry or fresh decides, and that word isn't there yet. “it” never gets to look again, but later words look back and settle it. That's how a chat model picks every next word: by <b>looking back</b>." }
+  ];
+
+  function ask() {
+    const r = ROUNDS[s.round], on = move();
+    r.set(on);
+    if (r.view) stage.moveTo(r.view, 700); else stage.home();
+    hint(r.tap ? "Tap a word" : s.round ? "" : "Drag to turn");
+    note(r.note);
+    say(r.ask);
+    s.open = true;
+    keys("three", ...r.choices.map(c => button(c, "surf", b => answer(c, b))));
+  }
+  function answer(choice, picked) {
+    if (busy || !s.open) return;
+    const r = ROUNDS[s.round], ok = choice === r.answer;
+    s.open = false;
+    stage.finish();
+    hint("");
+    $("choices").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    if (picked) picked.className = "btn accent is-picked";
+    const on = move();
+    busy = true;
+    r.act(on, on(() => result(ok, ok ? "Right" : `It was: ${r.answer}`, r.why())));
+  }
+  function result(ok, text, why) {
+    busy = false;
+    s.total += 1;
+    if (ok) s.right += 1;
+    drawScore();
+    say(verdict(ok, text) + why);
+    const last = s.round === ROUNDS.length - 1;
+    const go = button(last ? "Now try it yourself" : `Next: ${s.round + 2} of ${ROUNDS.length}`, "accent", () => {
+      s.round += 1;
+      if (last) free(); else ask();
+    });
+    keys("one", go);
+    go.focus({ preventScroll: true });
+  }
+
+  // ---------- free play ----------
+  let mode, who;
+  function free() {
+    keys("one");
+    $("play").hidden = false;
+    hint("");
+    stage.home();
+    s.open = false;
+    pick("end", `${s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : ""}Your turn: <b>The cat ate the fish because it was…</b> Can you split “it” down the middle?`);
+    note(REAL, true);
+  }
+  function pick(to, text) {
+    const on = move();
+    mode = to;
+    $("type").hidden = mode !== "end";
+    $("dials").hidden = mode !== "heads";
+    const tab = (id, text, first) => { const b = button(text, "surf", () => pick(id, first)); b.setAttribute("aria-pressed", mode === id); return b; };
+    $("modes").replaceChildren(
+      tab("end", "Finish the sentence", "How should it end: <b>The cat ate the fish because it was…</b>"),
+      tab("heads", "Explore 144 heads"));
+    seat(CAT);
+    who = IT;
+    if (mode === "heads") { $("layer").value = DATA.it.layer; $("head").value = DATA.it.head; hint("Tap a word"); return dial(); }
+    hint("");
+    say(text);
+    look(IT, ending("hungry"), on, () => take(on, () => {}));
+  }
+
+  function tryWord(typed) {
+    const word = typed.toLowerCase().replace(/[^a-z]/g, "");
+    if (!word) return;
+    if (!Object.prototype.hasOwnProperty.call(DATA.it.ends, word)) return say(`I don't have <b>${ZetaUI.esc(typed.trim())}</b>. Try an everyday word, like <b>tired</b>, <b>salty</b> or <b>clever</b>.`);
+    const on = move(), row = ending(word), cat = theCat(row), fish = theFish(row), rest = 1 - cat - fish;
+    stage.finish();
+    seat(CAT.map((w, i) => i === LAST ? table.words[LAST].text : w));
+    Object.assign(table, { eyes: IT });
+    rename(LAST, word, on, () => look(IT, row, on, () => take(on, () => {})));
+    say(`<b>${word}</b>: “it” looks at the cat <b>${pct(cat)}</b> and the fish <b>${pct(fish)}</b>. ` + (rest > 0.5 ? "Mostly somewhere else, so this head isn't sure."
+      : Math.abs(cat - fish) <= 0.1 ? "Split down the middle!" : `So it's the ${cat > fish ? "cat" : "fish"}. Do you agree?`));
+  }
+  $("type").addEventListener("submit", e => {
+    e.preventDefault();
+    tryWord($("word").value);
+    // ready for the next word; on a phone, close the keyboard so the table shows
+    if (window.matchMedia("(hover: hover)").matches) $("word").select(); else $("word").blur();
+  });
+
+  // what a head does, if that is easy to see
+  function habit(layer, head) {
+    if (layer === DATA.it.layer && head === DATA.it.head) return "This is the head that knows who “it” is.";
+    const real = CAT.map((_, i) => i).slice(1, -2), average = f => real.reduce((sum, i) => sum + f(looks(layer, head, i), i), 0) / real.length;
+    if (average((row, i) => row[i + 1]) >= 0.6) return "This head looks at the <b>next word</b>.";
+    if (average((row, i) => row[i - 1]) >= 0.6) return "This head looks at the <b>word before</b>.";
+    if (average((row, i) => row[i]) >= 0.5) return "In this head, words mostly look at <b>themselves</b>.";
+    if (average(row => row[0] + row[N - 2] + row[N - 1]) >= 0.7) return "Mostly the end marks: often a sign of nothing to do.";
+    return "No simple rule here, like in most heads.";
+  }
+  function dial(on) {
+    const layer = Number($("layer").value), head = Number($("head").value), row = looks(layer, head, who);
+    $("layer-now").textContent = layer; $("head-now").textContent = head;
+    const to = row.indexOf(Math.max(...row)), name = i => i === who ? "itself" : `<b>${CAT[i]}</b>`;
+    say(`<b>${CAT[who]}</b> looks most at ${name(to)}, ${pct(row[to])}. ${habit(layer, head)}`);
+    if (on) return look(who, row, on, () => {});
+    Object.assign(table, { eyes: who, shares: row, grow: 1, flow: 0, mixed: 0 });
+    stage.wake();
+  }
+  ["layer", "head"].forEach(id => $(id).addEventListener("input", () => { move(); dial(); }));
+
+  stage.onTouch = () => hint("");
+  stage.onTap = word => {
+    if (busy) return stage.finish(); // in a hurry: jump to the end
+    const i = table.words.indexOf(word), r = ROUNDS[s.round];
+    if (i < 0) return;
+    if (!$("play").hidden) {
+      if (mode === "heads") { who = i; hint(""); dial(move()); }
+    } else if (s.open && r.tap) {
+      hint("");
+      look(i, looks(...r.tap, i), move(), () => {});
+    } else if (s.open) { // the answer, tapped on the table
+      const b = [...$("choices").children].find(b => b.textContent === word.text);
+      if (b) b.click();
+    }
+  };
+  $("space").addEventListener("keydown", e => {
+    if (e.key === "Enter" && (s.open || mode === "heads")) stage.onTap(table.words[(table.eyes + 1) % table.words.length]);
+  });
+
+  function note(text, inFree) {
+    $("note").innerHTML = text + " ";
+    if (inFree) {
+      $("note").insertAdjacentHTML("beforeend", 'Now try drawing it from memory: words, looks and a tower. Next: <a href="../map.html?level=M">the Model Training topics</a>.');
+    } else {
+      const skip = button("Skip to free play", "", free);
+      skip.className = "reset";
+      $("note").append(skip);
+    }
+  }
+
+  function start() {
+    s = { round: 0, right: 0, total: 0 };
+    $("play").hidden = true;
+    $("word").value = "";
+    drawScore();
+    ask();
+  }
+  $("reset").addEventListener("click", start);
+  start();
+})();
+</script>
+</body>
+</html>
