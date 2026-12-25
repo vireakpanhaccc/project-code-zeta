@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Training · Lights, layers, action</title>
+<meta name="description" content="Walk round a neural network in 3D: weights, the bend, layers and training. Then draw a digit and watch it read. A real network, trained on real handwriting.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/logo-180.png">
+<script>(function(){var t;try{t=localStorage.getItem('zeta-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/zeta.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  .space canvas.draws { cursor: crosshair; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="lesson lesson-3d">
+  <header id="topbar"><a class="link" href="../map.html">← Roadmap</a></header>
+  <main id="main" tabindex="-1">
+    <div class="lesson-head">
+      <div class="lesson-meta">
+        <span class="tag">Spin-off<span class="wide"> · Model Training</span></span>
+        <span class="score">Guesses right: <strong id="score">0 / 0</strong><button type="button" class="reset" id="reset">Start over</button></span>
+      </div>
+      <h1>Lights, layers, action</h1>
+      <p class="lesson-intro">How a pile of simple sums learns to read.</p>
+    </div>
+
+    <section class="space surf" aria-label="The network">
+      <canvas id="space" tabindex="0" role="img" aria-label="A neural network in 3D. A picture lies on a pad of tiles, neurons hang above it like lamps, and the ten answers, 0 to 9, hang above them. The arrow keys turn it, plus and minus zoom. At the end, the number keys put a handwritten digit on the pad, and Enter shows what the next neuron looks for."></canvas>
+      <p class="space-hint" id="hint">Drag to turn</p>
+    </section>
+
+    <div class="lesson-side">
+      <section class="card surf controls" aria-label="Your guess">
+        <p class="feedback" id="feedback" aria-live="polite">This lesson needs JavaScript to draw the network.</p>
+        <div class="keys three" id="choices"></div>
+      </section>
+      <p class="small" id="note"></p>
+    </div>
+  </main>
+</div>
+
+<script src="../assets/zeta-ui.js"></script>
+<script src="../assets/space3d.js"></script>
+<script src="../assets/layers3d.js"></script>
+<script src="math-networks-data.js"></script>
+<script>
+if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
+
+(() => {
+  const DATA = window.ZETA_NET;
+  if (!DATA || !window.ZetaLayers) return;
+  const $ = id => document.getElementById(id);
+  const { mix, smooth, clamp } = ZetaSpace;
+
+  // ---------- the network ----------
+  const TILES = 64, NEURONS = 16, ANSWERS = 10;
+  // 1,210 numbers: every tile's weight in every neuron, the neurons' head starts, and the same for the answers
+  function unpack({ net, tops }) {
+    let at = 0;
+    return [NEURONS * TILES, NEURONS, ANSWERS * NEURONS, ANSWERS].map((n, k) =>
+      Array.from({ length: n }, () => (parseInt(net.substr(2 * at++, 2), 16) - 128) / 127 * tops[k]));
+  }
+  // one layer: every neuron adds up what comes in, each part times its weight
+  const layer = (weights, start, input) => start.map((b, i) => input.reduce((sum, v, k) => sum + v * weights[i * input.length + k], b));
+  // the whole network: a layer, the bend, another layer, and the answers share 100%
+  function read([w1, b1, w2, b2], ink) {
+    const lights = layer(w1, b1, ink).map(v => Math.max(0, v)), votes = layer(w2, b2, lights);
+    const top = Math.max(...votes), e = votes.map(v => Math.exp(v - top)), all = e.reduce((a, b) => a + b);
+    return { lights, shares: e.map(v => v / all) };
+  }
+  const STORY = DATA.story.map(unpack), NET = STORY[STORY.length - 1];
+  const DIGITS = DATA.digits.map(text => ({ is: Number(text[0]), ink: Array.from(text.slice(1), c => parseInt(c, 17) / 16) }));
+  const best = list => list.indexOf(Math.max(...list));
+  const count = marks => marks.filter(Boolean).length, marks = [];
+  // which of the 100 digits it reads right, at every moment of its training
+  const right = k => marks[k] || (marks[k] = DIGITS.map(d => best(read(STORY[k], d.ink).shares) === d.is));
+  const pct = v => `${Math.round(v * 100)}%`;
+  // one neuron's weights as colours, -1 to 1
+  function colours([w], i) {
+    const mine = w.slice(i * TILES, (i + 1) * TILES), most = Math.max(...mine.map(Math.abs));
+    return mine.map(v => v / most);
+  }
+
+  // A drawing, the way the network knows them: straightened (the left end of the foot under the left end of
+  // the top), as tall as the pad, and then the ink on every tile. In dots: the pad is 32 by 32.
+  const PEN = 5.5, WIDE = 20;
+  function fit(lines) {
+    const all = lines.flat(), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+    const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left, h = Math.max(...ys) - top;
+    let to;
+    if (h < w * 0.3 || !h) { // a flat line stays flat, and a dot stays a dot
+      const k = w ? (WIDE - PEN) / w : 1;
+      to = p => [(p[0] - left - w / 2) * k + 16, (p[1] - top - h / 2) * k + 16];
+    } else {
+      const end = (a, b) => Math.min(...all.filter(p => p[1] >= a && p[1] <= b).map(p => p[0]));
+      const lean = (end(top + h * 0.93, top + h) - end(top, top + h * 0.07)) / h, x = p => p[0] - lean * (p[1] - top);
+      const from = Math.min(...all.map(x)), till = Math.max(...all.map(x)), tall = (32 - PEN) / h, wide = Math.min(tall, (WIDE - PEN) / Math.max(till - from, 1e-6));
+      to = p => [(x(p) - (from + till) / 2) * wide + 16, (p[1] - top) * tall + PEN / 2];
+    }
+    const path = lines.map(l => l.map(to)), dots = new Set(), r = PEN / 2;
+    // every dot within half a pen of the line gets ink
+    path.forEach(l => l.forEach((b, i) => {
+      const a = l[Math.max(0, i - 1)], dx = b[0] - a[0], dy = b[1] - a[1], n = dx * dx + dy * dy;
+      for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - r)); y < Math.min(32, Math.max(a[1], b[1]) + r); y++) {
+        for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - r)); x < Math.min(32, Math.max(a[0], b[0]) + r); x++) {
+          const px = x + 0.5 - a[0], py = y + 0.5 - a[1], t = n ? clamp((px * dx + py * dy) / n, 0, 1) : 0;
+          if ((px - t * dx) ** 2 + (py - t * dy) ** 2 <= r * r) dots.add(y * 32 + x);
+        }
+      }
+    }));
+    const ink = Array(TILES).fill(0);
+    dots.forEach(k => { ink[(k >> 7) * 8 + (k % 32 >> 2)] += 1 / 16; }); // 4 by 4 dots on a tile
+    return { ink, path: path.map(l => l.map(p => [p[0] / 32, p[1] / 32])) };
+  }
+
+  // ---------- the scene ----------
+  const HOME = { yaw: -0.3, pitch: 0.5, zoom: 1.12, at: [0, -0.29, 0] };
+  const stage = ZetaSpace.stage($("space"), { home: HOME, sway: 0.12 });
+  const net = stage.land = ZetaLayers.make(stage);
+  const ONE = 3; // the neuron with a round of its own, counted from 0
+  const FULL = 2.5, glow = light => clamp(light / FULL, 0, 1); // how bright a lamp is
+  const none = n => Array(n).fill(0);
+  let s, busy = false, turn = 0, board = null;
+
+  // from straight above, with the pad as big as it fits
+  function above() {
+    const v = stage.view, zoom = Math.min(v.w / 2.1, v.h / 1.48) / v.unit;
+    return { yaw: 0, pitch: 1.5, zoom, at: [0, net.TOP, -0.2 / zoom] };
+  }
+  // from the side, with the whole tower as big as it fits
+  function tower() {
+    const v = stage.view, cam = { yaw: -0.2, pitch: 0.34, zoom: 1, at: [0, 0, 0] }, half = net.HALF + 0.04, sign = v.w < 560 ? 20 : 30;
+    const spots = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => [x * half, ZetaSpace.FLOOR, z * half]);
+    for (let i = 0; i < ANSWERS; i++) spots.push(mix(net.ring("answer", i).up, [0, 0, 0], 0).map((p, k) => k === 1 ? p + net.RISE : p));
+    for (let i = 0; i < 6; i++) {
+      const on = spots.map(p => ZetaSpace.project(p, cam, v)), top = Math.min(...on.map(p => p.y)) - sign, foot = Math.max(...on.map(p => p.y)) + 6;
+      const wide = 2 * Math.max(...on.map(p => Math.abs(p.x - v.cx))) + sign * 2;
+      cam.zoom *= Math.min((v.h - 6) / (foot - top), v.w / wide);
+      cam.at[1] += (v.h / 2 - (top + foot) / 2) / (v.unit * cam.zoom * Math.cos(cam.pitch));
+    }
+    return cam;
+  }
+  let place = null, seen = ""; // the view we are in, and the size of the canvas it was made for
+  function go(view, ms) {
+    place = view || null; seen = `${stage.view.w} ${stage.view.h}`;
+    if (view) stage.moveTo(view(), ms); else stage.home(ms);
+  }
+  // Every new move gets a number. Steps left over from an older move see that it changed, and stop.
+  function move() {
+    const mine = ++turn;
+    busy = false;
+    return fn => (...args) => { if (mine === turn) fn(...args); };
+  }
+  // One part after another: [ms, begin], where begin gives back what to do with 0 to 1.
+  function play(on, parts, done) {
+    if (!parts.length) return done && done();
+    const [ms, begin] = parts[0], step = begin && begin();
+    stage.tween(ms, on(step || (() => {})), on(() => play(on, parts.slice(1), done)));
+  }
+
+  const quiet = { low: [], high: [], lowGrow: 0, highGrow: 0, lowFlow: 0, highFlow: 0, lines: [], wet: 1, flat: 0, marks: false, there: 1, tint: 0, weights: null };
+  function tiny() {
+    Object.assign(net, quiet, { side: 3, ink: WOBBLY, weights: CROSS, tint: 1, marks: true, answers: [], lamps: [{ up: [0, 0.2, 0], on: 0, size: 2.7, text: "?", name: "looks for ×" }] });
+  }
+  // one neuron over the pad
+  function single() {
+    Object.assign(net, quiet, { side: 8, ink: none(TILES), weights: colours(NET, ONE), tint: 1, answers: [], lamps: [{ up: [0, 0.2, 0], on: 0, size: 2.7, text: "", name: `neuron ${ONE + 1}` }] });
+  }
+  function whole() {
+    Object.assign(net, quiet, { side: 8, ink: none(TILES),
+      lamps: none(NEURONS).map((_, i) => ({ ...net.ring("lamp", i, NEURONS), on: 0, there: 1 })),
+      answers: none(ANSWERS).map((_, i) => ({ ...net.ring("answer", i), text: String(i), share: 0, there: 1 })) });
+  }
+
+  // things that change over time, each from what it is now
+  function pour(ink) { const was = net.ink; return t => { net.ink = mix(was, ink, smooth(t)); }; }
+  function shine(r) {
+    const a = net.lamps.map(l => l.on), b = net.answers.map(x => x.share), k = r ? r.lights.map(glow) : none(NEURONS), v = r ? r.shares : none(ANSWERS);
+    return {
+      lamps: t => net.lamps.forEach((l, i) => { l.on = a[i] + (k[i] - a[i]) * smooth(t); }),
+      answers: t => net.answers.forEach((x, i) => { x.share = b[i] + (v[i] - b[i]) * smooth(t); })
+    };
+  }
+  const both = (...fns) => t => fns.forEach(fn => fn(t));
+
+  // the wires that count most, and how much compared to the strongest
+  function strongest(list, many) {
+    const top = list.filter(w => w.v).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, many), most = top.length ? Math.abs(top[0].v) : 1;
+    return top.map(w => ({ ...w, v: w.v / most }));
+  }
+  const LIT = 0.2; // from here on you can see that a lamp is lit
+  const fromTiles = (n, ink, i) => ink.map((v, t) => ({ from: t, to: i, v: v * n[0][i * TILES + t] }));
+  const toAnswers = (n, r, i) => r.shares.map((_, d) => ({ from: i, to: d, v: r.lights[i] * n[2][d * NEURONS + i] }));
+  // for every lit neuron the three tiles that count most, and what it tells the answers
+  function wire(n, ink, r) {
+    const lit = r.lights.map((v, i) => i).filter(i => r.lights[i] > LIT);
+    net.low = strongest(lit.flatMap(i => strongest(fromTiles(n, ink, i), 3).map(w => ({ ...w, v: w.v * r.lights[i] }))), 99);
+    net.high = strongest(lit.flatMap(i => toAnswers(n, r, i)), 99);
+  }
+
+  // light runs up the tower: tiles, neurons, answers
+  function run(ink, r) {
+    return [
+      [500, () => { wire(NET, ink, r); net.highGrow = 0; return t => { net.lowGrow = smooth(t); }; }],
+      [1000, () => { const to = shine(r); return t => { net.lowFlow = t; to.lamps(clamp(t * 1.6 - 0.6, 0, 1)); }; }],
+      [450, () => t => { net.highGrow = smooth(t); net.low.forEach(w => { w.dim = t; }); }],
+      [1000, () => { const to = shine(r); return t => { net.highFlow = t; to.answers(clamp(t * 1.6 - 0.6, 0, 1)); }; }],
+      // what is left: the winner, and what it added up
+      [450, () => { const win = best(r.shares); return t => { net.high.forEach(w => { w.dim = w.to === win ? 0 : t; }); }; }]
+    ];
+  }
+
+  // ---------- the lesson ----------
+  const say = html => { $("feedback").innerHTML = html; };
+  const verdict = (ok, text) => `<span class="verdict ${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text}</span> `;
+  function button(text, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn " + cls; b.textContent = text;
+    b.addEventListener("click", () => fn(b));
+    return b;
+  }
+  function keys(cls, ...buttons) { $("choices").className = "keys " + cls; $("choices").replaceChildren(...buttons); }
+  function hint(text) { $("hint").textContent = text; $("hint").classList.toggle("gone", !text); }
+  function drawScore() { $("score").textContent = `${s.right} / ${s.total}`; }
+
+  // the tiny network: 9 tiles, and two neurons that look for a × and a +
+  const CROSS = [1, -1, 1, -1, 1, -1, 1, -1, 1], PLUS = [-1, 1, -1, 1, 1, 1, -1, 1, -1];
+  const WOBBLY = [1, 0, 1, 0, 1, 1, 1, 0, 0];
+  const sum = weights => weights.reduce((all, w, t) => all + w * WOBBLY[t], 0);
+  const minus = v => String(v).replace("-", "−");
+  // every block sends its +1 or -1 up to a lamp, and the lamp counts
+  function addUp(lamp, weights) {
+    const blocks = WOBBLY.map((v, t) => t).filter(t => WOBBLY[t]), l = net.lamps[lamp];
+    let all = 0;
+    net.low = blocks.map(t => ({ from: t, to: lamp, v: weights[t], grow: 0 }));
+    net.lowGrow = 1;
+    return blocks.map((tile, k) => [430, () => {
+      const was = clamp(all / 3, 0, 1);
+      all += weights[tile];
+      const now = all;
+      return t => {
+        net.low[k].grow = smooth(clamp(t * 1.4, 0, 1));
+        l.on = was + (clamp(now / 3, 0, 1) - was) * t;
+        if (t > 0.6) l.text = minus(now);
+      };
+    }]);
+  }
+
+  // a cat in one line, 0 to 1 on the pad: an ear, the top of the head, the other ear, and round the chin
+  const CAT = (() => {
+    const side = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const t = (a + (b - a) * i / n) * Math.PI / 180; return [Math.cos(t), 0.9 * Math.sin(t)]; });
+    const to = ([ax, ay], [bx, by]) => Array.from({ length: 9 }, (_, i) => [ax + (bx - ax) * i / 8, ay + (by - ay) * i / 8]);
+    const ear = k => [[k * 0.96, -0.25], [k * 0.86, -1.3], [k * 0.34, -0.85]];
+    const [a, b, c] = ear(-1), [d, e, f] = ear(1);
+    return [[...to(a, b), ...to(b, c), ...side(-108, -72, 6), ...to(f, e), ...to(e, d), ...side(-14, 194, 26)].map(([x, y]) => [0.5 + x * 0.3, 0.56 + y * 0.3])];
+  })();
+  // the first part of a drawing, 0 to 1 of its points
+  function partOf(lines, t) {
+    let left = Math.ceil(lines.flat().length * t);
+    return lines.map(l => { const k = l.slice(0, left); left = Math.max(0, left - l.length); return k; }).filter(l => l.length);
+  }
+  const dots = lines => lines.map(l => l.map(p => [p[0] * 32, p[1] * 32]));
+
+  const EXAMPLE = { 2: 12, 6: 6, 7: 94 }; // which of the 100 digits play in rounds 3 and 4
+  const SEVEN = DIGITS[EXAMPLE[7]];
+  const MADE = "This tiny one is made up, so you can do it in your head. The real one comes next.";
+  const REAL = `Real: this network learned from ${DATA.learned.toLocaleString("en")} digits written by 30 people. The digits you see come from 13 other people.`;
+  const ROUNDS = [
+    { set() { tiny(); },
+      ask: "A wobbly <b>×</b> made of blocks. A neuron adds up what lies under it: <b>+1</b> for a block on green, <b>−1</b> on pink. What does this one get?", note: MADE,
+      choices: ["3", "4", "5"], answer: "3",
+      act(on, done) { play(on, addUp(0, CROSS), done); },
+      why: () => "4 − 1 = <b>3</b>, so it lights up. The +1s and −1s are its <b>weights</b>: green is what it hopes to see, pink is what it doesn't want. This one looks for a ×." },
+    { set(on) {
+        tiny();
+        Object.assign(net.lamps[0], { text: "3", on: 1 });
+        net.lamps.push({ up: [0.42, 0.2, 0], on: 0, size: 2.2, text: "?", name: "looks for +", there: 0 });
+        play(on, [[700, () => t => {
+          const k = smooth(t);
+          Object.assign(net.lamps[0], { up: [-0.42 * k, 0.2, 0], size: 2.7 - 0.5 * k });
+          net.lamps[1].there = k;
+          net.weights = mix(CROSS, PLUS, k);
+        }]]);
+      },
+      ask: "A second neuron looks for a <b>+</b>, so its colours are the other way round. It gets 2 − 3 = <b>−1</b>. What does it pass on?", note: MADE,
+      choices: ["−1", "0", "1"], answer: "0",
+      act(on, done) { play(on, [...addUp(1, PLUS), [500], [300, () => t => { net.lamps[1].text = "0"; net.lowGrow = 1 - t; }]], done); },
+      why: () => "Below zero a neuron stays dark: it passes on <b>0</b>. That <b>bend</b> (called ReLU) matters: without it, a hundred layers could do no more than one. The × wins, 3 to 0." },
+    { set(on) {
+        tiny();
+        Object.assign(net.lamps[0], { text: "", name: "" });
+        play(on, [[300, () => t => { net.there = 1 - t; }], [600, () => { single(); return t => { net.there = smooth(t); }; }]]);
+      },
+      ask: "A <b>real</b> neuron. It has 64 weights, and it learned them from handwriting. Look at its colours: which digit lights it up most?", note: REAL,
+      choices: ["2", "6", "7"], answer: "7",
+      act(on, done) {
+        const l = net.lamps[0];
+        play(on, [2, 6, 7].flatMap(d => {
+          const ink = DIGITS[EXAMPLE[d]].ink, r = read(NET, ink), light = r.lights[ONE];
+          return [
+            [450, () => { const to = pour(ink), was = net.lowGrow, on = l.on; return t => { to(t); net.lowGrow = Math.max(0, was - t * 2); l.on = on * (1 - t); if (t > 0.5) l.text = ""; }; }],
+            [700, () => { net.low = strongest(ink.map((v, t) => ({ from: t, to: 0, v: v * net.weights[t] })), 40); return t => { net.lowGrow = smooth(t); l.on = glow(light) * smooth(t); l.text = (light * smooth(t)).toFixed(1); }; }],
+            [d === 7 ? 100 : 650]
+          ];
+        }), done);
+      },
+      why: () => "It likes ink at the top and hates it at the bottom, where a 2 has its line and a 6 its belly. A 7 only puts one foot there. Nobody told it that: it <b>learned</b> it." },
+    { set(on) {
+        const r = read(NET, SEVEN.ink), centre = [0, 0.2, 0];
+        whole();
+        net.ink = SEVEN.ink; net.weights = colours(NET, ONE); net.tint = 1;
+        const homes = net.lamps.map(l => l.up);
+        play(on, [[900, () => t => {
+          const k = smooth(t);
+          net.tint = 1 - k;
+          net.lamps.forEach((l, i) => { l.there = i === ONE ? 1 : k; l.up = i === ONE ? mix(centre, homes[i], k) : homes[i]; l.size = i === ONE ? 2.7 - 1.7 * k : 1; });
+          net.answers.forEach(a => { a.there = k; });
+          net.lamps[ONE].on = glow(r.lights[ONE]);
+        }]]);
+      }, view: tower,
+      ask: "That was 1 of <b>16 neurons</b>, and above them hang the <b>10 answers</b>. How many of the 16 light up for this 7?", note: REAL,
+      choices: ["Just 1", "About half", "All 16"], answer: "About half",
+      act(on, done) { play(on, run(SEVEN.ink, read(NET, SEVEN.ink)), done); },
+      why: () => `${count(read(NET, SEVEN.ink).lights.map(v => v > LIT))} of 16. No neuron means “7” on its own: together they make a pattern. Then each answer adds up those lights with its own weights: the same sum, one <b>layer</b> up.` },
+    { set(on) {
+        whole();
+        Object.assign(net, { ink: DIGITS[0].ink, weights: colours(STORY[0], ONE), tint: 1 });
+        play(on, [[500, () => { const to = shine(read(STORY[0], DIGITS[0].ink)); return both(to.lamps, to.answers); }]]);
+      }, view: tower,
+      ask: "Back to the start: all its weights are <b>random</b>. How many of 100 digits does it read right?", note: `${REAL} On all ${DATA.tested.toLocaleString("en")} of them it gets ${Math.round(DATA.story[DATA.story.length - 1].right)}% right.`,
+      choices: ["None", "About 10", "About 50"], answer: "About 10",
+      act(on, done) {
+        board = { marks: right(0), step: 0 };
+        play(on, [[1100], ...STORY.slice(1).map((n, k) => {
+          const d = DIGITS[k + 1], r = read(n, d.ink);
+          return [k > 8 ? 620 : 420, () => {
+            const ink = pour(d.ink), to = shine(r), was = net.weights, now = colours(n, ONE);
+            board = { marks: right(k + 1), step: DATA.story[k + 1].step };
+            return t => { const q = clamp(t * 2, 0, 1); ink(q); to.lamps(q); to.answers(q); net.weights = mix(was, now, smooth(q)); };
+          }];
+        })], done);
+      },
+      why: () => `${count(right(0))}, by pure luck. Then it <b>trains</b>: look at 64 digits, nudge every weight a little downhill, and again, ${DATA.story[DATA.story.length - 1].step.toLocaleString("en")} times. Now it's ${count(right(STORY.length - 1))}. Working out the nudges is called <b>backpropagation</b>.` },
+    { set(on) {
+        whole();
+        net.flat = 1;
+        play(on, [[700], [1500, () => t => { net.lines = partOf(CAT, t); }]]);
+      }, view: above,
+      ask: "Now the same network, seen from above. Somebody draws a <b>cat</b>. What does it say?", note: "The cat was drawn for this lesson. The answer is really the network's own.",
+      choices: ["“No idea”", "A digit, not sure", "A digit, very sure"], answer: "A digit, very sure",
+      act(on, done) { net.lines = CAT; rise(on, done); },
+      why: () => { const r = read(NET, fit(dots(CAT)).ink), d = best(r.shares); return `It's a <b>${d}</b>, ${pct(r.shares[d])} sure. It has only 10 answers, and “no idea” isn't one of them. Being sure isn't being right, and that goes for chat models too.`; } }
+  ];
+  // the drawing is straightened, the blocks come up, the tower rises, and the light runs through it
+  function rise(on, done) {
+    const f = fit(dots(net.lines)), was = net.lines, r = read(NET, f.ink);
+    play(on, [
+      [600, () => { net.low = net.high = []; return t => { net.lines = was.map((l, i) => mix2(l, f.path[i], smooth(t))); net.pen = 0.09 + (PEN / 32 - 0.09) * smooth(t); }; }],
+      [1200, () => {
+        go(tower, 1200);
+        const ink = pour(f.ink), dark = shine(null);
+        return t => { ink(t); net.wet = 1 - clamp(t * 2, 0, 1); net.flat = 1 - t; dark.lamps(clamp(t * 2, 0, 1)); dark.answers(clamp(t * 2, 0, 1)); };
+      }],
+      ...run(f.ink, r)], done);
+  }
+  const mix2 = (a, b, t) => a.map((p, i) => mix(p, b[i], t));
+
+  // 100 little lamps: which of the digits it reads right
+  stage.overlay = (ctx, view, colors) => {
+    if (!board) return;
+    const fine = view.w < 560, cell = fine ? 6 : 11, w = cell * 10 + 12, h = w + (fine ? 30 : 42), x = fine ? 6 : 14, y = view.h - h - (fine ? 9 : 18), ink = stage.css(colors["c-ink"]);
+    stage.box(x + 3, y + 3, w, h, 8); ctx.fillStyle = ink; ctx.fill();
+    stage.box(x, y, w, h, 8); ctx.fillStyle = stage.css(colors["c-surface"]); ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = ink; ctx.stroke();
+    board.marks.forEach((ok, i) => { ctx.fillStyle = stage.css(ok ? colors.lime : colors.pink); ctx.fillRect(x + 6.5 + i % 10 * cell, y + 6.5 + Math.floor(i / 10) * cell, cell - 1, cell - 1); });
+    ctx.fillStyle = ink; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+    ctx.font = stage.font(fine ? 12 : 17, 700, true); ctx.fillText(`${count(board.marks)} right`, x + 7, y + w + (fine ? 5 : 8));
+    ctx.font = stage.font(fine ? 9.5 : 13, 600); ctx.fillText(`${board.step.toLocaleString("en")} steps`, x + 7, y + w + (fine ? 19 : 28));
+  };
+
+  function ask() {
+    const r = ROUNDS[s.round], on = move();
+    board = null;
+    r.set(on);
+    stage.focus = net.flat ? [] : null; // from above nothing rocks
+    go(r.view, 900);
+    hint(s.round ? "" : "Drag to turn");
+    note(r.note);
+    say(r.ask);
+    s.open = true;
+    keys("three", ...r.choices.map(c => button(c, "surf", b => answer(c, b))));
+  }
+  function answer(choice, picked) {
+    if (busy || !s.open) return;
+    const r = ROUNDS[s.round], ok = choice === r.answer;
+    s.open = false;
+    stage.finish();
+    hint("");
+    $("choices").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    if (picked) picked.className = "btn accent is-picked";
+    const on = move();
+    busy = true;
+    r.act(on, on(() => result(ok, ok ? "Right" : `It was: ${r.answer}`, r.why())));
+  }
+  function result(ok, text, why) {
+    busy = false;
+    s.total += 1;
+    if (ok) s.right += 1;
+    drawScore();
+    say(verdict(ok, text) + why);
+    const last = s.round === ROUNDS.length - 1;
+    const go = button(last ? "Now try it yourself" : `Next: ${s.round + 2} of ${ROUNDS.length}`, "accent", () => {
+      s.round += 1;
+      if (last) free(); else ask();
+    });
+    keys("one", go);
+    go.focus({ preventScroll: true });
+  }
+
+  // ---------- free play ----------
+  let free_ = false, picked = -1;
+  function free() {
+    s.open = false;
+    free_ = true;
+    clear(`${s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : ""}Your turn: <b>draw a digit</b> on the pad. The network reads along.`);
+    note("Your drawing is straightened and stretched first, like the digits it learned from. It only knows how 30 people write, so your digit can fool it.", true);
+  }
+  function lay() { // everything flat, seen from above
+    board = null;
+    stage.focus = [];
+    go(above, 800);
+  }
+  function clear(text) {
+    const on = move(), was = net.flat;
+    const fresh = net.lamps.length !== NEURONS;
+    if (fresh) { whole(); net.flat = 1; }
+    Object.assign(net, { low: [], high: [], lines: [], wet: 1, pen: 0.09, tint: 0, weights: null });
+    pickLamp(-1);
+    lay();
+    play(on, [[was < 1 ? 700 : 250, () => { const to = shine(null), ink = pour(none(TILES)); return t => {
+      to.lamps(t); to.answers(t); ink(t);
+      net.flat = Math.max(net.flat, was + (1 - was) * t);
+      if (fresh) { net.there = t; net.lamps.concat(net.answers).forEach(x => { x.there = t; }); }
+    }; }]]);
+    say(text || "<b>Draw a digit</b> on the pad.");
+    hint("Draw on the pad");
+    controls(false);
+  }
+  function controls(up) {
+    $("space").classList.toggle("draws", !up);
+    keys("three", button("Clear", "surf", () => clear()), button("A real one", "surf", () => sample()),
+      up ? button("From above", "accent", () => clear()) : button("In 3D", "accent", () => show()));
+  }
+  function pickLamp(i) { picked = i; net.lamps.forEach((l, k) => { l.picked = k === i; }); }
+
+  function told(r) {
+    const order = r.shares.map((v, d) => d).sort((a, b) => r.shares[b] - r.shares[a]), [a, b] = order;
+    return `It says <b>${a}</b>, ${pct(r.shares[a])} sure.` + (r.shares[b] >= 0.05 ? ` Or ${b}, ${pct(r.shares[b])}.` : "");
+  }
+  let pen; // runs its function only while this drawing is what is going on: Clear, for one, takes the pen away
+  stage.onDraw = (x, y, first) => {
+    if (first) {
+      const p = net.from(x, y);
+      if (!free_ || net.flat < 1 || busy || Math.min(...p) < -0.02 || Math.max(...p) > 1.02) return false;
+      pen = move(); // whatever is still gliding stops here
+      if (picked >= 0) { pickLamp(-1); net.tint = 0; }
+      net.lines = net.lines.concat([[]]);
+      hint("");
+    }
+    pen(x === undefined ? lift : draw)(x, y);
+    return true;
+  };
+  function draw(x, y) {
+    const l = net.lines[net.lines.length - 1], q = net.from(x, y).map(v => clamp(v, 0.02, 0.98)), z = l[l.length - 1];
+    if (z && Math.hypot(q[0] - z[0], q[1] - z[1]) < 0.02) return;
+    l.push(q);
+    const r = read(NET, fit(dots(net.lines)).ink);
+    net.lamps.forEach((n, i) => { n.on = glow(r.lights[i]); });
+    net.answers.forEach((a, i) => { a.share = r.shares[i]; });
+  }
+  function lift() { say(told(read(NET, fit(dots(net.lines)).ink))); }
+  // up into the tower, with whatever is on the pad
+  function show() {
+    if (!net.lines.length) return say("Draw something on the pad first, or take a real one.");
+    const on = move();
+    busy = true;
+    stage.focus = null;
+    hint("");
+    const r = read(NET, fit(dots(net.lines)).ink);
+    controls(true);
+    rise(on, on(() => { busy = false; say(`${told(r)} Tap a neuron to see what it looks for.`); }));
+  }
+  // one of the 100 digits
+  function sample(is) {
+    const list = DIGITS.filter(d => is === undefined || d.is === is), d = list[Math.floor(Math.random() * list.length)], on = move(), r = read(NET, d.ink);
+    busy = true;
+    pickLamp(-1);
+    stage.focus = null;
+    hint("");
+    go(tower, 900);
+    controls(true);
+    play(on, [[900, () => {
+      const ink = pour(d.ink), dark = shine(null), was = net.flat;
+      net.low = net.high = [];
+      net.lines = [];
+      return t => { ink(t); net.tint = Math.max(0, net.tint - t); net.flat = was * (1 - t); dark.lamps(t); dark.answers(t); };
+    }], ...run(d.ink, r)], on(() => { busy = false; const a = best(r.shares); say(`Somebody wrote a${d.is === 8 ? "n" : ""} <b>${d.is}</b>. ${told(r)}${a === d.is ? "" : " Wrong!"} Tap a neuron to see what it looks for.`); }));
+  }
+  // what one neuron looks for, on average over the 100 digits
+  function likes(i) {
+    const mean = none(ANSWERS).map((_, d) => { const l = DIGITS.filter(x => x.is === d).map(x => read(NET, x.ink).lights[i]); return l.reduce((a, b) => a + b) / l.length; });
+    return mean.map((v, d) => d).sort((a, b) => mean[b] - mean[a]).slice(0, 2);
+  }
+  function inspect(i) {
+    const on = move(), again = i === picked;
+    pickLamp(again ? -1 : i);
+    const ink = net.flat ? fit(dots(net.lines.length ? net.lines : [[[0.5, 0.5]]])).ink : net.ink, r = read(NET, ink);
+    if (!net.flat) {
+      wire(NET, ink, r);
+      if (again) { const win = best(r.shares); net.low = []; net.high = net.high.filter(w => w.to === win); }
+      else { net.low = strongest(fromTiles(NET, ink, i), 40); net.high = strongest(toAnswers(NET, r, i), 10); }
+      net.lowGrow = net.highGrow = 1;
+    }
+    if (again) { play(on, [[300, () => { const was = net.tint; return t => { net.tint = was * (1 - t); }; }]]); return say(net.lines.length || !net.flat ? told(r) : "<b>Draw a digit</b> on the pad."); }
+    const was = net.tint ? net.weights : null, now = colours(NET, i);
+    play(on, [[350, () => t => { net.weights = was ? mix(was, now, t) : now; net.tint = was ? 1 : t; }]]);
+    const [a, b] = likes(i);
+    say(`Neuron ${i + 1} hopes for ink on green, not on pink. It lights up most for <b>${a}</b> and <b>${b}</b>.`);
+  }
+
+  stage.onTouch = () => hint("");
+  stage.onTap = o => {
+    hint("");
+    if (busy) return stage.finish(); // in a hurry: jump to the end
+    const i = net.lamps.indexOf(o);
+    if (free_ && i >= 0) inspect(i);
+  };
+  $("space").addEventListener("keydown", e => {
+    if (!free_ || busy || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^[0-9]$/.test(e.key)) sample(Number(e.key));
+    if (e.key === "Enter") inspect((picked + 1) % NEURONS);
+  });
+  window.addEventListener("resize", () => { if (seen !== `${stage.view.w} ${stage.view.h}`) go(place, 1); });
+
+  function note(text, inFree) {
+    $("note").innerHTML = text + " ";
+    if (inFree) {
+      $("note").insertAdjacentHTML("beforeend", 'Now try it on paper: 9 tiles, your own +1s and −1s, and a picture to add up. Next: <a href="../map.html?level=M">the Model Training topics</a>. The digits: <a href="https://doi.org/10.24432/C50P49">E. Alpaydin and C. Kaynak, UCI</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.');
+    } else {
+      const skip = button("Skip to free play", "", free);
+      skip.className = "reset";
+      $("note").append(skip);
+    }
+  }
+
+  function start() {
+    s = { round: 0, right: 0, total: 0 };
+    free_ = false;
+    $("space").classList.remove("draws");
+    drawScore();
+    ask();
+  }
+  $("reset").addEventListener("click", start);
+  start();
+})();
+</script>
+</body>
+</html>

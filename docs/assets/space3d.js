@@ -105,6 +105,8 @@
                         // with base(ctx, cam, view, colors) if some of it is underneath, and pick(x, y, reach) if it can be tapped
       onTap: null,      // function (id, x, y): the ball that was tapped, if any, and where on the canvas
       onTouch: null,
+      onDraw: null,     // function (x, y, first): asked at every press; when it answers true, that finger draws instead of
+                        // turning the table: it gets every move, and nothing when the finger lifts
       cam: cam, view: view, still: still,
       wake: wake, tween: tween, finish: finish, look: look, moveTo: moveTo, home: home, size: size,
       ball: function (id) { return me.balls.filter(function (b) { return b.id === id; })[0]; },
@@ -453,11 +455,12 @@
       return p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0;
     }
     canvas.addEventListener('pointerdown', function (e) {
-      if (e.pointerType === 'mouse' && e.button) return;
+      if ((e.pointerType === 'mouse' && e.button) || (start && start.draws)) return; // while drawing, only one finger counts
       fingers[e.pointerId] = spot(e);
       if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* already gone */ } }
       pinch = gap();
       start = pinch ? null : { x: fingers[e.pointerId].x, y: fingers[e.pointerId].y, moved: false, time: e.timeStamp };
+      if (start && me.onDraw && me.onDraw(start.x, start.y, true)) { start.draws = true; touched(); }
     });
     canvas.addEventListener('pointermove', function (e) {
       var p = spot(e), f = fingers[e.pointerId];
@@ -466,6 +469,10 @@
         var id = under(p.x, p.y, 8);
         if (id !== hover) { hover = id; canvas.style.cursor = id ? 'pointer' : ''; wake(); }
         return;
+      }
+      if (start && start.draws) {
+        (e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents() : [e]).forEach(function (c) { var q = spot(c); me.onDraw(q.x, q.y, false); });
+        return wake();
       }
       var dx = p.x - f.x, dy = p.y - f.y, many = Object.keys(fingers).length;
       if (start && !start.moved && Math.hypot(p.x - start.x, p.y - start.y) < 7) return;
@@ -485,7 +492,8 @@
       if (!fingers[e.pointerId]) return;
       delete fingers[e.pointerId];
       canvas.style.cursor = '';
-      if (e.type === 'pointerup' && start && !start.moved) {
+      if (start && start.draws) me.onDraw();
+      else if (e.type === 'pointerup' && start && !start.moved) {
         var id = under(start.x, start.y, e.pointerType === 'mouse' ? 8 : 18);
         if (me.onTap) me.onTap(id, start.x, start.y);
       } else if (start && start.moved && !still && e.timeStamp - start.last < 60) flick = clamp(start.speed || 0, -6, 6);
