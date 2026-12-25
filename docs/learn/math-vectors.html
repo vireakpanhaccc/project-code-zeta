@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model Training · Honey, I stretched the cat</title>
+<meta name="description" content="Stretch, lean, turn and flatten a 3D cat with nine numbers: vectors, the dot product and matrices, one guess at a time.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/logo-180.png">
+<script>(function(){var t;try{t=localStorage.getItem('zeta-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/zeta.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  .space-hint { top: auto; bottom: 8px; }
+  /* the numbers, in a corner of the stage */
+  .grid { position: absolute; left: 6px; top: 6px; pointer-events: none; }
+  .grid.right { left: auto; right: 6px; }
+  .grid table { border-collapse: separate; border-spacing: 3px; border-radius: 10px; background: color-mix(in srgb, var(--c-surface) 80%, transparent); font: 700 14px/1 var(--font-mono); }
+  .grid th { padding: 0 2px 0 0; font: 700 11.5px/1 var(--font-body); text-align: right; }
+  .grid thead th { padding: 0; text-align: center; }
+  .grid td { height: 27px; min-width: 29px; padding: 0; border: 2px solid var(--line); border-radius: 6px; background: var(--c-surface); text-align: center; }
+  .grid td.op, .grid td.none { min-width: 0; border: 0; background: none; }
+  .grid .pink { background: var(--pink); } .grid .lime { background: var(--lime); } .grid .blue { background: var(--blue); }
+  .grid .accent { background: var(--accent); } .grid .violet { background: var(--violet); }
+  .grid .pink, .grid .lime, .grid .blue, .grid .accent, .grid .violet { color: #111; }
+  .grid .sum { border-spacing: 2px; font-size: min(12px, 3.3vw); } .grid .sum td { min-width: min(31px, 8.2vw); } .grid .sum td.op { min-width: 6px; }
+  .grid td.new { box-shadow: 0 0 0 2px var(--line); }
+  .grid td button { display: block; width: 33px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; pointer-events: auto; }
+  .grid td button.long { font-size: .8em; } /* −0.5 and −1.5 */
+  .grid td button[aria-pressed="true"] { background: #111; color: #fff; }
+  .grid td button:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+  .rate span { min-width: 6.4em; }
+  .rate input::-webkit-slider-runnable-track { background: var(--c-inset); }
+  .rate input::-moz-range-track { background: var(--c-inset); }
+  .rate input::-webkit-slider-thumb { background: var(--pick, var(--blue)); }
+  .rate input::-moz-range-thumb { background: var(--pick, var(--blue)); }
+
+  @media (min-width: 900px) {
+    .space-hint { top: auto; bottom: 14px; }
+    .grid { left: 12px; top: 12px; }
+    .grid.right { right: 12px; }
+    .grid table { border-spacing: 5px; font-size: 21px; }
+    .grid th { padding-right: 5px; font-size: 16px; }
+    .grid td { height: 44px; min-width: 48px; border-width: 3px; border-radius: 9px; }
+    .grid td button { width: 48px; height: 44px; }
+    .grid .sum { border-spacing: min(5px, .4vw); font-size: min(20px, 1.7vw); } .grid .sum td { min-width: min(58px, 4.6vw); } .grid .sum td.op { min-width: 12px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="lesson lesson-3d">
+  <header id="topbar"><a class="link" href="../map.html">← Roadmap</a></header>
+  <main id="main" tabindex="-1">
+    <div class="lesson-head">
+      <div class="lesson-meta">
+        <span class="tag">Spin-off<span class="wide"> · Model Training</span></span>
+        <span class="score">Guesses right: <strong id="score">0 / 0</strong><button type="button" class="reset" id="reset">Start over</button></span>
+      </div>
+      <h1>Honey, I stretched the cat</h1>
+      <p class="lesson-intro">How a grid of numbers moves everything at once.</p>
+    </div>
+
+    <section class="space surf" aria-label="The cat">
+      <canvas id="space" tabindex="0" role="img" aria-label="A blocky 3D cat on a turntable. Three arrows start under it: pink goes right, green goes up and blue comes to the front. The arrow keys turn the table, plus and minus zoom."></canvas>
+      <div class="grid" id="grid" hidden></div>
+      <div class="grid right" id="grid2" hidden></div>
+      <p class="space-hint" id="hint">Drag to turn</p>
+    </section>
+
+    <div class="lesson-side">
+      <section class="card surf controls" aria-label="Your guess">
+        <p class="feedback" id="feedback" aria-live="polite">This lesson needs JavaScript to draw the cat.</p>
+        <label class="rate" id="play" hidden><span id="which"></span><input type="range" id="slide" min="-2" max="2" step="0.5"><output id="now"></output></label>
+        <div class="keys three" id="choices"></div>
+      </section>
+      <p class="small" id="note"></p>
+    </div>
+  </main>
+</div>
+
+<script src="../assets/zeta-ui.js"></script>
+<script src="../assets/space3d.js"></script>
+<script src="../assets/cat3d.js"></script>
+<script>
+if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
+
+(() => {
+  if (!window.ZetaCat) return;
+  const $ = id => document.getElementById(id);
+  const { mix, smooth, clamp } = ZetaSpace, { ONE, times, turn } = ZetaCat;
+  const QUARTER = Math.PI / 2;
+
+  // ---------- the scene ----------
+  const stage = ZetaSpace.stage($("space"), { home: { yaw: -0.42, pitch: 0.4, zoom: 1.2, at: [0, -0.4, 0] }, sway: 0.1, lines: 4 });
+  const scene = stage.land = ZetaCat.make(stage);
+  const NAMES = ["pink", "green", "blue"], TONES = ["pink", "lime", "blue"], WAYS = ["right", "up", "front"];
+  const copy = m => m.map(v => v.slice());
+  const same = (a, b) => a.every((v, i) => v === b[i]);
+  const blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+  let s, busy = false, turnNo = 0, place = null, seen = "";
+
+  // numbers the way they are written: a real minus, at most one digit after the point
+  const num = v => { const r = Math.round(v * 10) / 10; return (r < 0 ? "−" : "") + Math.abs(r); };
+  const list = v => `[${v.map(num).join(", ")}]`;
+
+  // the tips of a cat's arrows and the middle of its floor, and then the corners of its box, all after a move
+  function reach(m, at = [0, 0, 0], size = 1) {
+    const spots = m.map(v => v.map((x, k) => x + at[k])).concat([at]);
+    for (const x of [-0.5, 0.5]) for (const y of [0, 1]) for (const z of [-0.5, 0.5]) spots.push(ZetaCat.move(m, [x, y, z]).map((v, k) => v * size + at[k]));
+    return spots;
+  }
+  // The view that shows these spots as big as it can, beside the numbers or below them.
+  function frame(spots, yaw = stage.cam.yaw, pitch = stage.cam.pitch) {
+    const v = stage.view, points = spots.map(scene.spot), edge = v.w < 560 ? 16 : 28;
+    const g = $("grid"), taken = g.hidden || !$("grid2").hidden ? null : g.getBoundingClientRect(), high = Math.max(...["grid", "grid2"].map(id => $(id).hidden ? 0 : $(id).getBoundingClientRect().height));
+    const free = taken ? [[taken.width + 6, 0], [0, high + 4]] : [[0, high]];
+    let best = null;
+    for (const [left, top] of free) {
+      const l = left + edge, t = top + edge, wide = v.w - edge - l, tall = v.h - edge - t;
+      const cam = { yaw, pitch, zoom: 1, at: [0, 1, 2].map(k => (Math.min(...points.map(p => p[k])) + Math.max(...points.map(p => p[k]))) / 2) };
+      for (let i = 0; i < 9; i++) {
+        const on = points.map(p => ZetaSpace.project(p, cam, v)), xs = on.map(p => p.x), ys = on.map(p => p.y);
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+        const zoom = clamp(cam.zoom * Math.min(wide / (x1 - x0), tall / (y1 - y0)), 0.4, 2.4), px = v.unit * cam.zoom;
+        cam.at = ZetaSpace.unturn([((x0 + x1) / 2 - l - wide / 2) / px, (t + tall / 2 - (y0 + y1) / 2) / px, 0], cam);
+        cam.zoom = zoom;
+      }
+      if (!best || cam.zoom > best.zoom * 1.02) best = cam;
+    }
+    return best;
+  }
+  function go(spots, ms, yaw, pitch) {
+    place = () => frame(spots, yaw, pitch); seen = `${stage.view.w} ${stage.view.h}`;
+    stage.moveTo(place(), ms);
+  }
+
+  // Every new move gets a number. Steps left over from an older move see that it changed, and stop.
+  function move() {
+    const mine = ++turnNo;
+    busy = false;
+    return fn => (...args) => { if (mine === turnNo) fn(...args); };
+  }
+  // One part after another: [ms, begin], where begin gives back what to do with 0 to 1.
+  function play(on, parts, done) {
+    if (!parts.length) return done && done();
+    const [ms, begin] = parts[0], step = begin && begin();
+    stage.tween(ms, on(step || (() => {})), on(() => play(on, parts.slice(1), done)));
+  }
+  // the first cat, from the matrix it has now to another one
+  const morph = to => () => { const c = scene.cats[0], from = copy(c.m); return t => { c.m = blend(from, to, smooth(t)); }; };
+
+  // ---------- the numbers beside it ----------
+  const cell = (text, cls = "", html) => `<td class="${cls}">${html || text}</td>`;
+  const rows = make => `<tbody>${WAYS.map((way, r) => `<tr><th scope="row">${way}</th>${make(r)}</tr>`).join("")}</tbody>`;
+  function numbers(html, id = "grid", cls = "") { $(id).hidden = !html; $(id).innerHTML = html ? `<table class="${cls}">${html}</table>` : ""; }
+  // the three columns of a matrix; fresh is the column that just changed
+  function matrix(m, fresh = -1, id) { numbers(rows(r => m.map((v, c) => cell(num(v[r]), TONES[c] + (c === fresh ? " new" : ""))).join("")), id); }
+  function vector(v, upto = 3) { numbers(rows(r => cell(r < upto ? num(v[r]) : "?", TONES[r] + (r === upto - 1 && upto < 3 ? " new" : "")))); }
+  // two lists, multiplied in pairs and added up
+  function dots(a, b) {
+    const all = a.reduce((sum, v, i) => sum + v * b[i], 0);
+    numbers(`<tr>${a.map((v, i) => cell(num(v), "accent") + cell("×", "op") + cell(num(b[i]), "violet")).join(cell("+", "op"))}${cell("=", "op")}${cell(num(all), "new")}</tr>`, "grid", "sum");
+    return all;
+  }
+
+  // ---------- the rounds ----------
+  const WIDE = [[2, 0, 0], [0, 1, 0], [0, 0, 1]], LEAN = [[1, 0, 0], [1, 1, 0], [0, 0, 1]], FLAT = [[1, 0, 0], [0, 0, 0], [0, 0, 1]];
+  const PAIR = [[-0.72, 0, 0.72], [0.72, 0, -0.72]], TWO = PAIR.flatMap(at => [[2, 0, 0], [0, 0, 2]].flatMap(v => [-0.4, 0.4].map(k => v.map((x, i) => x * k + at[i])))).concat(PAIR.map(([x, , z]) => [x, 1.1, z]));
+  const FISH = [1, 2, 1], LOOK = [1, 0, 1], SIDE = [-1, 0, 1];
+  const nothing = { cats: [], fish: null, arrows: [], rings: [], drops: [], corner: null, notes: [] };
+  function solo(m = ONE) { Object.assign(scene, nothing, { cats: [{ m: copy(m), arrows: true, box: true }] }); }
+  // round 2: the fish swims round the cat, a radians from the front to the right
+  function swim(a) {
+    const at = [Math.sin(a) * Math.SQRT2, 0, Math.cos(a) * Math.SQRT2], all = dots(LOOK, at);
+    scene.fish = { at, face: a + QUARTER, size: 0.66 };
+    scene.arrows[1].to = at.map(v => v * 0.88);
+    scene.notes = [{ at: [at[0], 0.3, at[2]], text: num(all), color: "violet" }];
+  }
+  const pool = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [Math.sin(i * Math.PI / 4) * 1.6, 0, Math.cos(i * Math.PI / 4) * 1.6]);
+
+  const EXACT = "Nothing here is faked: the picture is worked out from the numbers you see.";
+  const ROUNDS = [
+    { set() {
+        Object.assign(scene, nothing, { cats: [{ m: ONE, size: 0.62 }], fish: { at: FISH, face: -QUARTER, size: 0.7 }, drops: [FISH],
+          arrows: ONE.map((to, k) => ({ to, color: TONES[k], label: WAYS[k] })) });
+        vector(FISH, 0);
+        go([...reach(ONE, [0, 0, 0], 0.62), ...reach(ONE, FISH, 0.62).slice(4), [1, 0, 1], [1.25, 0, 0]], 900, -0.42, 0.36);
+      },
+      ask: "A <b>vector</b> is a list of numbers: steps to the right, up, and to the front. Which one takes the cat to the fish?",
+      choices: ["[1, 2, 1]", "[2, 1, 1]", "[1, 1, 2]"], answer: "[1, 2, 1]",
+      act(on, done) {
+        const stops = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 2, 0], [1, 2, 1]], cat = scene.cats[0];
+        const walk = stops.slice(1).map((to, i) => [i === 2 ? 420 : 620, () => {
+          const from = stops[i], k = to.findIndex((v, n) => v !== from[n]), way = { from, to, color: TONES[k], grow: 0 };
+          scene.arrows = (i ? scene.arrows : []).concat([way]);
+          vector(FISH, k === 1 && i === 1 ? 2 : k + 1);
+          return t => { way.grow = smooth(t); cat.at = mix(from, to, smooth(t)); };
+        }]);
+        play(on, [...walk, [250, () => { vector(FISH); return t => { scene.fish.there = 1 - t; }; }],
+          [700, () => { const all = { to: FISH, color: "accent", wide: 11, grow: 0, label: "[1, 2, 1]", half: true }; scene.arrows.push(all); return t => { all.grow = smooth(t); }; }]], done);
+      },
+      why: "One step right, two up, one to the front. So a vector is a list <b>and</b> an arrow. An <b>embedding</b> is one too, with hundreds of numbers: an arrow nobody can draw." },
+
+    { set() {
+        Object.assign(scene, nothing, { cats: [{ m: turn(QUARTER / 2), size: 0.8 }], arrows: [{ to: LOOK, color: "accent", wide: 13 }, { to: LOOK, color: "violet", wide: 6 }] });
+        swim(QUARTER / 2);
+        scene.rings = [{ at: SIDE, color: "violet" }];
+        go([...pool, [0, 0.75, 0], [-1, 0.5, -1]], 900, -0.3, 0.62);
+      },
+      ask: "The cat looks along [1, 0, 1], straight at the fish. Multiply the two lists in pairs and add it up: that's the <b>dot product</b>, here <b>2</b>. What is it when the fish swims beside the cat, to [−1, 0, 1]?",
+      choices: ["−2", "0", "2"], answer: "0",
+      act(on, done) {
+        // round the cat's back, a quarter at a time: beside it, behind it, and beside it again
+        const quarter = k => [1200, () => t => swim((k + 0.5 + smooth(t)) * QUARTER)];
+        play(on, [quarter(0), [350], quarter(1), [600], quarter(2), [400, () => { scene.rings = []; scene.corner = [LOOK.map(v => v * 0.42), SIDE.map(v => v * 0.42)]; }]], done);
+      },
+      why: "−1 + 0 + 1 = <b>0</b>: at a right angle. Straight ahead it's big, behind the cat it's −2. Search compares <b>embeddings</b> with this sum, and a neuron its weights with what comes in." },
+
+    { set(on) {
+        solo();
+        matrix(ONE);
+        go(reach(ONE), 900, -0.42, 0.4);
+        play(on, [[1100], [1, () => { matrix(WIDE, 0); }]]);
+      },
+      ask: "A <b>matrix</b> is a grid of numbers. Each column says where one arrow lands. Now the pink one has to land on [2, 0, 0]. What happens to the cat?",
+      choices: ["Wider", "Taller", "Both"], answer: "Wider",
+      act(on, done) {
+        matrix(WIDE, 0);
+        scene.cats[0].ghost = true;
+        go(reach(ONE).concat(reach(WIDE), [[2.5, 0, 0]]), 1300);
+        play(on, [[1300, morph(WIDE)], [300, () => { scene.cats[0].labels = ["[2, 0, 0]"]; }]], done);
+      },
+      why: "Every spot of the cat is a recipe: so many pink, green and blue arrows. The recipe stays, only the arrows change, so the whole cat goes along." },
+
+    { set(on) {
+        solo(scene.cats[0].m);
+        matrix(LEAN, 1);
+        go(reach(ONE), 900, -0.42, 0.4);
+        play(on, [[700, morph(ONE)]]);
+      },
+      ask: "Pink is back to normal. Now the <b>green</b> arrow, the one that went straight up, has to land on [1, 1, 0]. What does the cat do?",
+      choices: ["It leans", "It grows", "It turns"], answer: "It leans",
+      act(on, done) {
+        scene.cats[0].ghost = true;
+        go(reach(ONE).concat(reach(LEAN), [[1.3, 1.2, 0]]), 1300);
+        play(on, [[1300, morph(LEAN)], [300, () => { scene.cats[0].labels = [null, "[1, 1, 0]"]; }]], done);
+      },
+      why: "One right for every step up. The higher a spot is, the more green is in its recipe, so the ears go furthest. <i>Slanted letters</i> can be made just like this." },
+
+    { set() {
+        Object.assign(scene, nothing, { cats: PAIR.map(at => ({ m: copy(ONE), at, size: 0.86 })),
+          notes: PAIR.map(([x, , z], i) => ({ at: [x, 0.95, z], text: i ? "turn, then stretch" : "stretch, then turn" })) });
+        numbers("");
+        go(TWO, 900, -0.8, 0.5);
+      },
+      ask: "Two moves: <b>stretch</b> the cat to twice as wide, and <b>turn</b> it a quarter. What do you get if you swap the order?",
+      choices: ["The same cat", "Its mirror image", "A different cat"], answer: "A different cat",
+      act(on, done) {
+        const [a, b] = scene.cats, wide = t => blend(ONE, WIDE, smooth(t)), round = t => turn(QUARTER * smooth(t));
+        play(on, [[300], [1100, () => t => { a.m = wide(t); b.m = round(t); }], [500],
+          [1100, () => t => { a.m = times(round(t), WIDE); b.m = times(wide(t), turn(QUARTER)); }],
+          [300, () => { [a, b].forEach((c, i) => { c.m = c.m.map(v => v.map(x => Math.round(x))); matrix(c.m, -1, i ? "grid2" : "grid"); }); go(TWO, 500, -0.8, 0.5); }]], done);
+      },
+      why: "Stretched first, it's long from front to back. Turned first, from left to right. <b>Multiplying</b> two matrices gives one that does both moves, and the order counts: usually A × B isn't B × A." },
+
+    { set(on) {
+        solo();
+        matrix(FLAT, 1);
+        scene.cats[0].ghost = true;
+        go(reach(ONE), 900, -0.42, 0.5);
+        play(on, [[700], [1100, () => { go(reach(FLAT).concat([[0, 0.6, 0]]), 1100, -0.42, 0.8); return morph(FLAT)(); }]]);
+      },
+      ask: "Now the green arrow lands on [0, 0, 0], and the cat is <b>flat</b>. Which matrix makes it whole again?",
+      choices: ["Green [0,\u00a02,\u00a00]", "Green [0,\u00a0100,\u00a00]", "None can"], answer: "None can",
+      act(on, done) {
+        const tries = n => [1100, () => { matrix([ONE[0], [0, n, 0], ONE[2]], 1); scene.notes = [{ at: [0, 0.35, 0], text: `${n} × 0 = 0`, color: "lime" }]; }];
+        play(on, [tries(2), tries(100), [200, () => { matrix(FLAT, 1); }]], done);
+      },
+      why: "Every height is 0 now, and 100 × 0 is still 0. A matrix can throw numbers away, and no matrix gets them back. A layer that turns 64 numbers into 16 has to <b>learn</b> what to keep." }
+  ];
+
+  // ---------- the lesson ----------
+  const say = html => { $("feedback").innerHTML = html; };
+  const verdict = (ok, text) => `<span class="verdict ${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text}</span> `;
+  function button(text, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn " + cls; b.textContent = text;
+    b.addEventListener("click", () => fn(b));
+    return b;
+  }
+  function keys(cls, ...buttons) { $("choices").className = "keys " + cls; $("choices").replaceChildren(...buttons); }
+  function hint(text) { $("hint").textContent = text; $("hint").classList.toggle("gone", !text); }
+  function drawScore() { $("score").textContent = `${s.right} / ${s.total}`; }
+
+  function ask() {
+    const r = ROUNDS[s.round], on = move();
+    numbers("", "grid2");
+    r.set(on);
+    hint(s.round ? "" : "Drag to turn");
+    say(r.ask);
+    s.open = true;
+    keys("three", ...r.choices.map(c => button(c, "surf", b => answer(c, b))));
+  }
+  function answer(choice, picked) {
+    if (busy || !s.open) return;
+    const r = ROUNDS[s.round], ok = choice === r.answer;
+    s.open = false;
+    stage.finish();
+    hint("");
+    $("choices").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    picked.className = "btn accent is-picked";
+    const on = move();
+    busy = true;
+    r.act(on, on(() => result(ok, ok ? "Right" : `It was: ${r.answer}`, r.why)));
+  }
+  function result(ok, text, why) {
+    busy = false;
+    s.total += 1;
+    if (ok) s.right += 1;
+    drawScore();
+    say(verdict(ok, text) + why);
+    const last = s.round === ROUNDS.length - 1;
+    const next = button(last ? "Now try it yourself" : `Next: ${s.round + 2} of ${ROUNDS.length}`, "accent", () => {
+      s.round += 1;
+      if (last) free(); else ask();
+    });
+    keys("one", next);
+    next.focus({ preventScroll: true });
+  }
+
+  // ---------- free play ----------
+  const POSES = [
+    { name: "Longcat", to: [[1, 0, 0], [0, 2, 0], [0, 0, 1]], why: "Only the green arrow got longer, so only the height did." },
+    { name: "Mirror cat", to: [[-1, 0, 0], [0, 1, 0], [0, 0, 1]], why: "A −1 flips it: the tail is on the other side now." },
+    { name: "Paper cat", to: [[1, 0, 0], [0, 1, 0], [0, 0, 0]], why: "No blue arrow, no depth. And no way back." },
+    { name: "Spider-Cat", to: [[1, 0, 0], [0, -1, 0], [0, 0, 1]], why: "Up is down now, so the cat hangs under the glass." },
+    { name: "Bullet time", to: [[1, 0, 0], [0, 0.5, -1], [0, 0, 1]], yaw: -0.95, why: "Only the green arrow tips back, and the cat dodges like in The Matrix." },
+    { name: "Catzilla", to: [[2, 0, 0], [0, 2, 0], [0, 0, 2]], why: "Twice as wide, high and deep: that's 8 times as much cat." },
+    { name: "Side-eye", to: [[0, 0, -1], [0, 1, 0], [1, 0, 0]], yaw: -0.95, why: "A quarter turn: right became back, and front became right." }
+  ];
+  let playing = false, pose = -1, goal = null, want = null, pick = [1, 1], pulled = -1, held = null;
+  function free() {
+    s.open = false;
+    playing = true;
+    pose = -1;
+    $("play").hidden = false;
+    numbers("", "grid2");
+    nextPose(s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : "");
+    note('Now try it on paper: draw a square, make up a 2×2 matrix, and predict where its corners land. Next: <a href="../map.html?level=M">the Model Training topics</a>.', true);
+  }
+  function nextPose(before = "") {
+    pose = (pose + 1) % (POSES.length + 1);
+    goal = POSES[pose] || null; // after the last one, a pose of your own
+    pulled = -1;
+    const on = move();
+    if (!scene.cats[0] || !scene.cats[0].arrows) solo();
+    Object.assign(scene, nothing, { cats: [Object.assign(scene.cats[0], { ghost: false, labels: null })] });
+    want = copy(ONE);
+    pick = [1, 1];
+    update(on, 500, [goal && goal.yaw || -0.42, 0.4]);
+    const far = goal ? NAMES.filter((n, k) => !same(goal.to[k], ONE[k])) : [];
+    say(before + (goal ? `Make a <b>${goal.name}</b>: pull the ${far.length > 1 ? "arrows to their rings" : far[0] + " arrow to its ring"}, or tap a number and slide it.` :
+      "That was the last one. Now make up <b>your own</b>: pick a number, guess what it does to the cat, and only then slide it."));
+    hint("Pull an arrow");
+  }
+  const placed = () => goal ? goal.to.filter((v, k) => same(v, want[k])).length : 0;
+  // show the wanted matrix: its numbers at once, the cat a moment later
+  function update(on, ms, view) {
+    table();
+    scene.rings = goal ? goal.to.map((at, k) => ({ at, color: TONES[k], guide: true })).filter((r, k) => !same(goal.to[k], want[k])) : [];
+    if (pulled < 0) look(Math.max(ms, 450), ...(view || []));
+    const done = placed() === 3, cat = scene.cats[0];
+    // a little hop when the pose is right
+    play(on, [[ms, () => { const step = morph(want)(); cat.at = [0, 0, 0]; return step; }]].concat(done ? [[420, () => t => { cat.at = [0, 0.22 * Math.sin(Math.PI * t), 0]; }]] : []));
+    keys("two", button("Reset", "surf", reset), button(done ? "Next pose" : goal ? "Another pose" : "Poses again", done ? "accent" : "surf", () => nextPose()));
+  }
+  const look = (ms, yaw, pitch) => go(reach(want).concat(goal ? goal.to : []), ms, yaw, pitch);
+  function table() {
+    const [c, r] = pick;
+    numbers(rows(row => want.map((v, col) => cell("", TONES[col], `<button type="button" class="${num(v[row]).length > 3 ? "long" : ""}" data-at="${col} ${row}" aria-pressed="${col === c && row === r}" aria-label="${NAMES[col]} arrow, ${WAYS[row]}: ${num(v[row])}">${num(v[row])}</button>`)).join("")));
+    $("which").textContent = `${NAMES[c][0].toUpperCase()}${NAMES[c].slice(1)}, ${WAYS[r]}`;
+    $("slide").value = want[c][r];
+    $("now").textContent = num(want[c][r]);
+    $("play").style.setProperty("--pick", `var(--${TONES[c]})`);
+  }
+  // the learner changed the numbers
+  function changed(ms) {
+    const on = move(), n = placed(), size = ZetaCat.room(want);
+    update(on, ms);
+    hint("");
+    if (n === 3) return say(`${verdict(true, goal.name + "!")}${goal.why}`);
+    const flat = "Flat! No other matrix can undo this one.";
+    if (goal) return say(`<b>${goal.name}</b>: ${n} of 3 arrows in place.${size ? "" : " " + flat}`);
+    // half steps multiply without a rounding error, so this number is exact
+    const times = Math.abs(size);
+    say(`The <b>determinant</b> is ${size < 0 ? "−" : ""}${times}: ` + (size ? `your cat takes up ${times === 1 ? "exactly" : times + " times"} as much room as before${size < 0 ? ", and it's mirrored" : ""}.` : "flat, and no other matrix can undo that."));
+  }
+  function reset() { pulled = -1; want = copy(ONE); changed(400); }
+
+  $("grid").addEventListener("click", e => {
+    const at = playing && e.target.dataset && e.target.dataset.at;
+    if (!at) return;
+    pick = at.split(" ").map(Number);
+    table();
+    const again = $("grid").querySelector(`[data-at="${at}"]`);
+    if (again) again.focus({ preventScroll: true });
+  });
+  $("slide").addEventListener("input", () => {
+    want[pick[0]][pick[1]] = Number($("slide").value);
+    changed(180);
+  });
+  // pull an arrow by its tip: it snaps to half steps, and to its ring wherever that is
+  stage.onDraw = (x, y, first) => {
+    if (first) {
+      pulled = playing ? scene.near(x, y, 26) : -1;
+      if (pulled >= 0) held = want[pulled];
+      return pulled >= 0;
+    }
+    if (pulled < 0) return;
+    if (x === undefined) { pulled = -1; return look(500); }
+    const ring = goal && ZetaSpace.project(scene.spot(goal.to[pulled]), stage.cam, stage.view);
+    const to = ring && Math.hypot(ring.x - x, ring.y - y) < 18 ? goal.to[pulled].slice() :
+      scene.drag(x, y, held, pulled === 1).map(v => clamp(Math.round(v * 2) / 2, -2, 2) + 0);
+    if (same(to, want[pulled])) return;
+    const row = to.findIndex((v, k) => v !== want[pulled][k]);
+    want[pulled] = to;
+    pick = [pulled, row];
+    changed(140);
+  };
+  scene.pick = (x, y) => playing && scene.near(x, y, 26) >= 0 ? "tip" : null; // the mouse turns into a hand there
+  stage.onTouch = () => hint("");
+  stage.onTap = () => { if (busy) stage.finish(); }; // in a hurry: jump to the end
+  window.addEventListener("resize", () => { if (place && seen !== `${stage.view.w} ${stage.view.h}`) { seen = `${stage.view.w} ${stage.view.h}`; stage.moveTo(place(), 1); } });
+
+  function note(text, inFree) {
+    $("note").innerHTML = text + " ";
+    if (inFree) return;
+    const skip = button("Skip to free play", "", free);
+    skip.className = "reset";
+    $("note").append(skip);
+  }
+
+  function start() {
+    s = { round: 0, right: 0, total: 0 };
+    playing = false;
+    pulled = -1;
+    $("play").hidden = true;
+    note(EXACT);
+    drawScore();
+    ask();
+  }
+  $("reset").addEventListener("click", start);
+  start();
+})();
+</script>
+</body>
+</html>

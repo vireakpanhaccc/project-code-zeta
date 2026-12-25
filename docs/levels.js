@@ -52,6 +52,7 @@
     tfjs: ["Transformers.js docs", "https://huggingface.co/docs/transformers.js/index"],
 
     mapLesson: ["The meaning map on this site", "learn/04-embeddings.html"],
+    catLesson: ["Honey, I stretched the cat on this site", "learn/math-vectors.html"],
     hillLesson: ["Downhill in the dark on this site", "learn/math-gradient.html"],
     lookLesson: ["Look who's talking on this site", "learn/math-attention.html"],
     netLesson: ["Lights, layers, action on this site", "learn/math-networks.html"],
@@ -462,7 +463,7 @@
       },
       boss: { name: "The Overfit Ogre", check: "Your notebook runs from top to bottom, with a loss curve" },
       topics: [
-        core("math.vectors", "Vectors and matrices", "Lists and grids of numbers, and how multiplying by them moves things.", "You predict what a 2×2 matrix does to a square.", R.linear),
+        core("math.vectors", "Vectors and matrices", "Lists and grids of numbers, and how multiplying by them moves things.", "You predict what a 2×2 matrix does to a square.", R.catLesson, R.linear),
         core("math.probability", "Probability", "Chances and how they are spread, which is how a model picks the next token.", "You can turn a list of scores into probabilities.", R.probability),
         core("math.gradient", "Loss and gradient descent", "Measure how wrong the model is, then nudge its numbers downhill.", "You fit a line and plot the loss falling.", R.hillLesson, R.networks),
         core("math.networks", "Neural networks", "Layers of simple sums and bends that learn patterns.", "You can follow one input through a tiny network by hand.", R.netLesson, R.networks, R.zeroToHero),

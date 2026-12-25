@@ -8,7 +8,8 @@
 
    Options, as the second argument: home, the view to start from and return to;
    sway, to rock this many radians each way, once, instead of turning round and round;
-   room, to stand on the right and leave this share of the width free (view.left, in pixels).
+   room, to stand on the right and leave this share of the width free (view.left, in pixels);
+   lines, how many lines the floor has from the middle to the rim (5).
 */
 (function () {
   'use strict';
@@ -107,6 +108,7 @@
       onTouch: null,
       onDraw: null,     // function (x, y, first): asked at every press; when it answers true, that finger draws instead of
                         // turning the table: it gets every move, and nothing when the finger lifts
+      glass: 0,         // 1: you can look through the turntable, at what is underneath
       cam: cam, view: view, still: still,
       wake: wake, tween: tween, finish: finish, look: look, moveTo: moveTo, home: home, size: size,
       ball: function (id) { return me.balls.filter(function (b) { return b.id === id; })[0]; },
@@ -240,13 +242,13 @@
     function turntable() {
       var ink = colors['c-ink'];
       ring(FLOOR - 0.07);
-      ctx.fillStyle = css(ink); ctx.fill();
+      ctx.fillStyle = css(ink, 1 - me.glass * 0.94); ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = css(ink); ctx.stroke();
       ring(FLOOR);
-      ctx.fillStyle = css(colors['c-inset']); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = css(colors['c-inset'], 1 - me.glass * 0.7); ctx.fill(); ctx.stroke();
       ctx.beginPath();
-      for (var k = -4; k <= 4; k++) {
-        var at = k * RIM / 5, half = Math.sqrt(RIM * RIM - at * at) * 0.985;
+      for (var many = opts.lines || 5, k = 1 - many; k < many; k++) {
+        var at = k * RIM / many, half = Math.sqrt(RIM * RIM - at * at) * 0.985;
         [[[at, FLOOR, -half], [at, FLOOR, half]], [[-half, FLOOR, at], [half, FLOOR, at]]].forEach(function (l) {
           var a = project(l[0], cam, view), b = project(l[1], cam, view);
           ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
@@ -449,6 +451,8 @@
       });
       return best && best.id;
     }
+    // closer or further, within reason; a lesson may start from further away
+    function zoom(z) { cam.zoom = clamp(z, Math.min(0.8, cam.zoom), 3); }
     function spot(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
     function gap() {
       var p = Object.keys(fingers).map(function (k) { return fingers[k]; });
@@ -482,7 +486,7 @@
       if (start) { var ms = Math.max(4, e.timeStamp - (start.last || e.timeStamp - 16)); start.speed = dx * 0.009 / ms * 1000; start.last = e.timeStamp; }
       if (many > 1) {
         var now = gap();
-        if (pinch && now) cam.zoom = clamp(cam.zoom * now / pinch, 0.8, 3);
+        if (pinch && now) zoom(cam.zoom * now / pinch);
         else touched();
         pinch = now;
       }
@@ -507,20 +511,20 @@
     canvas.addEventListener('wheel', function (e) {
       if (!e.ctrlKey) return;
       e.preventDefault(); touched();
-      cam.zoom = clamp(cam.zoom * Math.exp(-e.deltaY * 0.01), 0.8, 3);
+      zoom(cam.zoom * Math.exp(-e.deltaY * 0.01));
     }, { passive: false });
     var pinchFrom = 1; // Safari's own trackpad pinch
     canvas.addEventListener('gesturestart', function (e) { e.preventDefault(); pinchFrom = cam.zoom; });
     canvas.addEventListener('gesturechange', function (e) {
       e.preventDefault();
       if (Object.keys(fingers).length) return; // two fingers on a screen are handled above
-      touched(); cam.zoom = clamp(pinchFrom * e.scale, 0.8, 3);
+      touched(); zoom(pinchFrom * e.scale);
     });
     canvas.addEventListener('keydown', function (e) {
       var k = { ArrowLeft: [-0.18, 0, 1], ArrowRight: [0.18, 0, 1], ArrowUp: [0, -0.12, 1], ArrowDown: [0, 0.12, 1], '+': [0, 0, 1.15], '=': [0, 0, 1.15], '-': [0, 0, 1 / 1.15] }[e.key];
       if (!k || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault(); touched();
-      cam.yaw += k[0]; cam.pitch = clamp(cam.pitch + k[1], 0.03, 1.3); cam.zoom = clamp(cam.zoom * k[2], 0.8, 3);
+      cam.yaw += k[0]; cam.pitch = clamp(cam.pitch + k[1], 0.03, 1.3); zoom(cam.zoom * k[2]);
     });
 
     readColors();
