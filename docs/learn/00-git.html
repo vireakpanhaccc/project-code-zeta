@@ -55,7 +55,34 @@
   .term-lines .out { color: #BDB7AC; }
   .term-lines .warn { color: var(--pink); }
   .term-lines .note { color: var(--accent); }
+  .lesson-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   [hidden] { display: none !important; }
+
+  /* wide screens: as wide as the other pages, places left, commands right, everything bigger */
+  @media (min-width: 900px) {
+    .lesson { max-width: 1280px; padding: 28px clamp(16px, 3vw, 40px) 56px; gap: 22px; }
+    .topbar-slim .brand-name { font-size: 22px; }
+    .lesson main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 18px 32px; }
+    .lesson-head { grid-column: 1 / -1; gap: 8px; }
+    .lesson h1 { font-size: 46px; }
+    .lesson-intro { font-size: 18px; }
+    .score, .reset { font-size: 16px; }
+    .flow { gap: 12px; }
+    .station { min-height: 80px; padding: 8px 18px; border-radius: 16px; box-shadow: 5px 5px 0 var(--line); }
+    .station h2 { width: 15rem; font-size: 20px; }
+    .station h2 small { font-size: 14px; }
+    .item { padding: 5px 12px; border-width: 3px; border-radius: 10px; font-size: 16px; }
+    .more { font-size: 15px; }
+    .lesson-side { gap: 18px; }
+    .controls { gap: 14px; padding: 20px; box-shadow: 6px 6px 0 var(--line); }
+    .feedback, .question { font-size: 17px; }
+    .keys { gap: 12px; }
+    .keys + .keys, .question + .keys { margin-top: 12px; }
+    .keys .btn { min-height: 56px; font-size: 16px; }
+    .keys .btn.git { font-size: 15px; }
+    .term-lines { max-height: 200px; font-size: 14px; }
+    .lesson-side > .small { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -80,6 +107,7 @@
       <li class="station lime" id="st-site"><h2>Live site<small>built from docs/</small></h2><div class="items" id="it-site" aria-live="polite"></div></li>
     </ol>
 
+    <div class="lesson-side">
     <section class="card surf controls" aria-label="Your commands">
       <p class="feedback" id="feedback" aria-live="polite">Start by editing <b>docs/progress.js</b>.</p>
       <div id="commands">
@@ -106,6 +134,7 @@
 
     <p class="small">When the live site says <b>Cleared</b>, you know the whole path. Then do it for real with the
       <a href="https://github.com/vireakpanhaccc/project-code-zeta/tree/main/levels/00-setup">Level 0 checklist</a>.</p>
+    </div>
   </main>
 </div>
 
