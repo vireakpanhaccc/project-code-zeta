@@ -1,0 +1,43 @@
+/* Project Code Zeta: what every lesson in docs/learn/ shares. Load it after zeta.css.
+   On a phone, the thing that moves and its buttons fit one screen. */
+.lesson { max-width: 640px; margin: 0 auto; padding: 10px 14px 40px; display: flex; flex-direction: column; gap: 10px; }
+.lesson main { display: flex; flex-direction: column; gap: 10px; }
+.lesson-head { display: flex; flex-direction: column; gap: 4px; }
+.lesson-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.score { font-size: 13px; font-weight: 600; }
+.reset { margin-left: 8px; padding: 0 2px; min-height: 28px; background: none; border: 0; cursor: pointer; font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.lesson h1 { font: 700 clamp(22px, 6vw, 32px)/1.15 var(--font-head); letter-spacing: -0.02em; }
+.lesson-intro { font-size: 14px; }
+
+.controls { gap: 8px; padding: 10px; box-shadow: 4px 4px 0 var(--line); }
+.feedback, .question { min-height: 2.9em; font-size: 14px; }
+.controls code { font-family: var(--font-mono); font-size: .92em; font-weight: 700; }
+.verdict { display: inline-block; padding: 0 6px; border: 2px solid #111; border-radius: 6px; color: #111; font-weight: 700; }
+.verdict.ok { background: var(--lime); }
+.verdict.no { background: var(--pink); }
+.keys { display: grid; gap: 8px; }
+.keys + .keys, .question + .keys { margin-top: 8px; }
+.keys.two { grid-template-columns: 1fr 1fr; }
+.keys.three { grid-template-columns: repeat(3, 1fr); }
+.keys .btn { min-height: 44px; padding: 0 4px; font-size: 14px; }
+
+.lesson-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+[hidden] { display: none !important; }
+
+/* wide screens: as wide as the other pages, the lesson left, its controls right, everything bigger */
+@media (min-width: 900px) {
+  .lesson { max-width: 1280px; padding: 28px clamp(16px, 3vw, 40px) 56px; gap: 22px; }
+  .topbar-slim .brand-name { font-size: 22px; }
+  .lesson main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 18px 32px; }
+  .lesson-head { grid-column: 1 / -1; gap: 8px; }
+  .lesson h1 { font-size: 46px; }
+  .lesson-intro { font-size: 18px; }
+  .score, .reset { font-size: 16px; }
+  .lesson-side { gap: 18px; }
+  .controls { gap: 14px; padding: 20px; box-shadow: 6px 6px 0 var(--line); }
+  .feedback, .question { font-size: 17px; }
+  .keys { gap: 12px; }
+  .keys + .keys, .question + .keys { margin-top: 12px; }
+  .keys .btn { min-height: 56px; font-size: 16px; }
+  .lesson-side > .small { font-size: 16px; }
+}

@@ -51,6 +51,7 @@
     openRouter: ["OpenRouter quickstart", "https://openrouter.ai/docs/quickstart"],
     tfjs: ["Transformers.js docs", "https://huggingface.co/docs/transformers.js/index"],
 
+    mapLesson: ["The meaning map on this site", "learn/04-embeddings.html"],
     embeddings: ["Hugging Face: getting started with embeddings", "https://huggingface.co/blog/getting-started-with-embeddings"],
     semantic: ["Sentence Transformers: semantic search", "https://www.sbert.net/examples/sentence_transformer/applications/semantic-search/README.html"],
     mteb: ["Embedding model leaderboard", "https://huggingface.co/spaces/mteb/leaderboard"],
@@ -257,7 +258,7 @@
       tagline: "Search by meaning",
       goal: "Find things by meaning, not exact words.",
       requires: 3, branch: "Data", badge: "Mapmaker",
-      learn: { title: "The meaning map", desc: "Place sentences on a map and guess which land close together." },
+      learn: { title: "The meaning map", desc: "Spin a 3D map of words and guess where new ones land.", page: "learn/04-embeddings.html" },
       build: {
         title: "Search your notes by meaning",
         desc: "Your app gets something of its own to search.",
@@ -266,12 +267,12 @@
       },
       boss: { name: "The Look-Alike", check: "A question in new words finds the right note" },
       topics: [
-        core("embed.what", "Embeddings", "A list of numbers that stands for the meaning of a piece of text.", "You can say why \"car\" and \"automobile\" end up close.", R.embeddings),
+        core("embed.what", "Embeddings", "A list of numbers that stands for the meaning of a piece of text.", "You can say why \"car\" and \"automobile\" end up close.", R.mapLesson, R.embeddings),
         core("embed.model", "Choosing an embedding model", "Models differ in the languages they handle, their size and their cost.", "You pick one and can say why.", R.mteb),
-        core("embed.similarity", "Similarity search", "Finding the stored items whose numbers are closest to your question's.", "You can explain what a higher score means.", R.semantic),
+        core("embed.similarity", "Similarity search", "Finding the stored items whose numbers are closest to your question's.", "You can explain what a higher score means.", R.mapLesson, R.semantic),
         core("embed.database", "A vector database", "A store built to keep embeddings and find close ones fast. Start with Chroma.", "You add notes once and search them after restarting your program.", R.chroma),
         core("embed.indexing", "Indexing", "Organising the stored vectors so search stays quick as they grow.", "You can explain the trade-off between speed and exactness.", R.faiss),
-        core("embed.semantic", "Semantic search", "Searching by meaning, not exact words.", "For 10 test questions, the right note is in the top 3.", R.semantic),
+        core("embed.semantic", "Semantic search", "Searching by meaning, not exact words.", "For 10 test questions, the right note is in the top 3.", R.mapLesson, R.semantic),
         extra("embed.uses", "Classification, recommendations, anomaly detection", "Other jobs embeddings do: sorting, suggesting and spotting the odd one out.", R.embeddings),
         extra("embed.models", "Other embedding models", "Sentence Transformers (free, runs locally), Jina, and APIs from OpenAI, Google and Cohere.", R.semantic),
         extra("embed.databases", "Other vector databases", "FAISS, Qdrant, Pinecone, Weaviate, LanceDB, Supabase and MongoDB Atlas. Learn one first.", R.faiss)

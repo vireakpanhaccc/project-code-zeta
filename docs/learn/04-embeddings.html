@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 4 · The meaning map</title>
+<meta name="description" content="Spin a 3D map of words, drop in new words and questions, and guess where each one lands. Real scores from a real embedding model.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/logo-180.png">
+<script>(function(){var t;try{t=localStorage.getItem('zeta-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/zeta.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  .space { position: relative; border: 3px solid var(--line); border-radius: var(--radius); box-shadow: 4px 4px 0 var(--line); overflow: hidden; }
+  /* as tall as the screen allows once the heading, the explanation and the button have their room */
+  .space canvas { display: block; width: 100%; height: clamp(200px, 100vh - 380px, 520px); height: clamp(200px, 100svh - 380px, 520px); touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .space canvas:focus-visible { outline: 3px solid var(--c-ink); outline-offset: -8px; border-radius: var(--radius); }
+  .space-hint { position: absolute; right: 8px; top: 8px; padding: 3px 9px; background: var(--c-ink); color: var(--c-on-ink); border-radius: 8px; font-size: 12px; font-weight: 700; pointer-events: none; transition: opacity .3s; }
+  .space-hint.gone { opacity: 0; }
+
+  .keys .btn { line-height: 1.15; }
+  .feedback { text-wrap: pretty; }
+  .keys .btn.is-picked { transform: none; box-shadow: none; }
+  .type { display: flex; gap: 8px; }
+  .type input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 3px solid var(--line); border-radius: 12px; background: var(--c-inset); color: inherit; font: 600 16px var(--font-body); }
+  .type input:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+  .type .btn { min-height: 44px; padding: 0 14px; font-size: 14px; }
+  .tries { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+  .tries button { min-height: 32px; padding: 0 10px; border: 2px solid var(--line); border-radius: 999px; background: none; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .small .reset { margin: 0; font-size: inherit; }
+
+  @media (max-width: 480px) { .tag .wide { display: none; } }
+  @media (min-width: 900px) {
+    .lesson main { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+    .space { box-shadow: 6px 6px 0 var(--line); }
+    .space canvas { height: clamp(400px, 66vh, 720px); }
+    .space-hint { right: 14px; top: 14px; padding: 5px 12px; font-size: 14px; }
+    .controls { min-height: 250px; }
+    .type input, .type .btn { min-height: 56px; }
+    .type .btn { padding: 0 20px; font-size: 16px; }
+    .tries, .tries button { font-size: 15px; }
+    .tries button { min-height: 38px; padding: 0 14px; }
+  }
+  /* a phone on its side: the map left, the buttons right */
+  @media (max-height: 500px) and (min-width: 600px) and (max-width: 899px) {
+    .lesson { max-width: none; }
+    .lesson main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+    .lesson-head { grid-column: 1 / -1; }
+    .lesson-intro { display: none; }
+    .space canvas { height: max(200px, 72vh); height: max(200px, 72svh); }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="lesson">
+  <header id="topbar"><a class="link" href="../map.html">← Roadmap</a></header>
+  <main id="main" tabindex="-1">
+    <div class="lesson-head">
+      <div class="lesson-meta">
+        <span class="tag">Level 4<span class="wide"> · Embeddings</span></span>
+        <span class="score">Guesses right: <strong id="score">0 / 0</strong><button type="button" class="reset" id="reset">Start over</button></span>
+      </div>
+      <h1>The meaning map</h1>
+      <p class="lesson-intro">Words with similar meanings land close together.</p>
+    </div>
+
+    <section class="space surf" aria-label="The map">
+      <canvas id="space" tabindex="0" role="img" aria-label="A 3D map of 36 words in six groups: animals, food, travel, feelings, weather and music. The arrow keys turn it, plus and minus zoom."></canvas>
+      <p class="space-hint" id="hint">Drag to spin · tap a word</p>
+    </section>
+
+    <div class="lesson-side">
+      <section class="card surf controls" aria-label="Your guess">
+        <p class="feedback" id="feedback" aria-live="polite">This lesson needs JavaScript to draw the map.</p>
+        <div class="keys three" id="choices"></div>
+        <form class="type" id="type" hidden>
+          <label class="sr" for="word">Type a word</label>
+          <input id="word" type="text" maxlength="24" placeholder="Type a word" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+          <button type="submit" class="btn accent">Drop it in</button>
+        </form>
+        <div class="tries" id="tries" hidden></div>
+      </section>
+      <p class="small" id="note"></p>
+    </div>
+  </main>
+</div>
+
+<script src="../assets/zeta-ui.js"></script>
+<script src="../assets/space3d.js"></script>
+<script src="04-embeddings-data.js"></script>
+<script>
+if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
+
+(() => {
+  const DATA = window.ZETA_MEANING;
+  if (!DATA || !window.ZetaSpace) return;
+  const $ = id => document.getElementById(id);
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  const { mix, ease, smooth } = ZetaSpace;
+  const COLOR = { animals: "orange", food: "accent", travel: "blue", feelings: "pink", weather: "violet", music: "lime" };
+
+  // ---------- the scores ----------
+  const WORDS = DATA.words.map(w => w[0]);
+  const dec = n => n.toFixed(2);
+  // the score between two words that are always on the map
+  function pair(a, b) {
+    const [lo, hi] = [WORDS.indexOf(a), WORDS.indexOf(b)].sort((x, y) => x - y);
+    return Number(DATA.scores[hi].substr(lo * 2, 2)) / 100;
+  }
+  const closest = word => !WORDS.includes(word) ? [] : WORDS.filter(w => w !== word).map(w => [w, pair(word, w)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const score = (key, word) => dec(DATA.drops[key].near.find(n => n[0] === word)[1]);
+
+  // ---------- the questions ----------
+  const ROUNDS = [
+    { drop: "automobile", choices: ["bicycle", "car", "airplane"], answer: "car",
+      ask: "Drop in <b>automobile</b>. Which word will be closest?",
+      why: () => `Different letters, same meaning, so it scores <b>${score("automobile", "car")}</b> out of 1. The AI turned it into ${DATA.numbers} numbers, a lot like the ones for <b>car</b>. That list of numbers is an <b>embedding</b>.` },
+    { drop: "jaguar", choices: ["By lion", "By car", "In between"], answer: "In between",
+      ask: "A <b>jaguar</b> is a big cat, and also a car. Where will the word land?",
+      why: () => `<b>lion</b> ${score("jaguar", "lion")}, <b>car</b> ${score("jaguar", "car")}. One text gets one spot on the map, so both meanings get mixed.` },
+    { drop: "jaguar-park", then: "jaguar-tree", choices: ["lion", "car", "Still in between"], answer: "car",
+      ask: "Now a whole sentence: <b>I parked my jaguar outside.</b> Closest to?",
+      why: () => `The other words settle it. <b>The jaguar climbed a tree</b> lands by <b>lion</b> instead. That's why you embed sentences or short passages, not loose words.` },
+    { before: "love", drop: "hate", choices: ["Right beside it", "The far side", "By angry"], answer: "Right beside it",
+      ask: "<b>I love rain</b> just landed. Where will <b>I hate rain</b> go?",
+      why: () => `They score <b>${dec(DATA.drops.hate.beside[1])}</b>. Both are about rain, and an embedding catches the <b>topic</b> far better than the opinion. Close doesn't mean "agrees".` },
+    { drop: "sea", choices: ["rain", "airplane", "boat"], answer: "boat",
+      ask: "Now a question: <b>How can I cross the sea?</b> What's closest?",
+      why: () => `The question never says "boat", yet it scores highest (${score("sea", "boat")}). Searching by meaning, not exact words, is <b>semantic search</b>. It's how an app finds the right note for a question.` },
+    { drop: "cold", choices: ["soup", "snow", "pizza"], answer: "snow",
+      ask: "Last one: <b>What can I eat when it is cold outside?</b> What comes first?",
+      why: () => `Snow ${score("cold", "snow")}, soup ${score("cold", "soup")}: the word <b>cold</b> fooled it. So real apps look at the top few results, not just the first, and get tested with real questions.` }
+  ];
+
+  // ---------- the map ----------
+  const stage = ZetaSpace.stage($("space"));
+  const base = DATA.words.map(([word, group, x, y, z]) => ({ id: word, label: word, color: COLOR[group], at: [x / 100, y / 100, z / 100] }));
+  // each group's sign stands on the rim, on the side where most of its words are
+  const signs = Object.keys(COLOR).map(group => {
+    const own = base.filter((b, i) => DATA.words[i][1] === group);
+    const sum = k => own.reduce((total, b) => total + b.at[k], 0);
+    return { text: group, color: COLOR[group], angle: Math.atan2(sum(0), sum(2)) };
+  }).sort((a, b) => a.angle - b.angle);
+  for (let i = 0; i < 200; i++) signs.forEach((g, k) => { // spread them so no two stand together
+    const next = signs[(k + 1) % signs.length], gap = next.angle - g.angle + (k === signs.length - 1 ? Math.PI * 2 : 0);
+    if (gap < 0.9) { g.angle -= (0.9 - gap) / 2; next.angle += (0.9 - gap) / 2; }
+  });
+  stage.signs.push(...signs);
+
+  let s, busy = false, turn = 0;
+  const hideHint = () => $("hint").classList.add("gone");
+  // Every new move gets a number. Steps left over from an older move see that it changed, and stop.
+  function move() {
+    const mine = ++turn;
+    busy = false;
+    return fn => (...args) => { if (mine === turn) fn(...args); };
+  }
+  function clear(keep) {
+    stage.balls = base.concat(stage.balls.filter(b => b.id === keep));
+    stage.beams = [];
+    stage.notes = {};
+    stage.overlay = null;
+    stage.focus = null;
+  }
+  // a ball for a text, with the words it gets joined to: [[id, score], ...]
+  const ballOf = (id, text, at, to) => ({ id, label: text, color: "white", size: 1.4, fresh: true, at: at.map(v => v / 100), to });
+  function dropBall(key, links) {
+    const d = DATA.drops[key];
+    const to = d.beside ? [d.beside, d.near[0]] : d.near.slice(0, links || 3);
+    return Object.assign(ballOf(key, d.text, d.at, to), { print: d.print });
+  }
+
+  // its numbers appear as a strip of colour, then shrink into the ball
+  function strip(ball, on, done) {
+    const cols = 48, rows = ball.print.length / cols;
+    let fill = 0, shrink = 0;
+    stage.overlay = (ctx, view, colors) => {
+      const cell = Math.min(11, Math.floor((view.w - 40) / cols)), big = view.w >= 560;
+      const k = smooth(shrink), r = 0.078 * 1.4 * view.unit * 1.3;
+      const w = cell * cols * (1 - k) + 2 * r * k, h = cell * rows * (1 - k) + 2 * r * k;
+      const cx = view.w / 2, cy = view.h * 0.36, x = cx - w / 2, y = cy - h / 2;
+      const ink = stage.css(colors["c-ink"]), paper = stage.css(colors["c-surface"]);
+      stage.box(x + 4 * (1 - k), y + 4 * (1 - k), w, h, 6 + (r - 6) * k); ctx.fillStyle = ink; ctx.fill();
+      stage.box(x, y, w, h, 6 + (r - 6) * k); ctx.fillStyle = k > 0.5 ? "#fff" : paper; ctx.fill();
+      ctx.save(); ctx.clip();
+      ctx.globalAlpha = Math.max(0, 1 - k * 1.6);
+      const shown = Math.floor(fill * ball.print.length);
+      for (let i = 0; i < shown; i++) {
+        // fill column by column; each letter is one number: a is most negative, y most positive
+        const col = Math.floor(i / rows), v = (ball.print.charCodeAt(col * 1 + (i % rows) * cols) - 109) / 12;
+        ctx.fillStyle = stage.css(mix(colors["c-surface"], v < 0 ? colors.blue : colors.orange, Math.min(1, Math.abs(v) * 1.7)));
+        ctx.fillRect(x + col * w / cols, y + (i % rows) * h / rows, w / cols + 0.5, h / rows + 0.5);
+      }
+      ctx.restore();
+      stage.box(x, y, w, h, 6 + (r - 6) * k); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
+      if (k > 0.3) return;
+      ctx.globalAlpha = 1 - k / 0.3; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const label = (text, yy, font, dark) => {
+        ctx.font = font;
+        const tw = ctx.measureText(text).width + 18, th = big ? 32 : 25;
+        stage.box(cx - tw / 2, yy - th / 2, tw, th, 8);
+        ctx.fillStyle = dark ? ink : paper; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = ink; ctx.stroke();
+        ctx.fillStyle = dark ? paper : ink; ctx.fillText(text, cx, yy + 0.5);
+      };
+      label(ball.label, y - (big ? 28 : 20), stage.font(big ? 17 : 13), true);
+      label(`${shown} numbers`, y + h + (big ? 30 : 22), stage.font(big ? 15 : 12, 700, true), false);
+      ctx.globalAlpha = 1;
+    };
+    stage.tween(900, on(t => { fill = t; }), on(() =>
+      stage.tween(650, () => {}, on(() =>
+        stage.tween(380, on(t => { shrink = t; }), on(() => { stage.overlay = null; done(); }))))));
+  }
+
+  // fly to its place, then reach out to its closest words one by one
+  function land(ball, on, done, plain) {
+    const goal = ball.at.slice(), v = stage.view;
+    const from = stage.from(v.cx, v.h * 0.36, 1.3);
+    ball.goal = goal; ball.at = from;
+    stage.balls = stage.balls.filter(b => b.id !== ball.id).concat(ball);
+    if (!plain) {
+      stage.focus = [ball.id].concat(stage.focus || []);
+      stage.look(stage.focus.concat(ball.to.map(t => t[0])), 1100);
+    }
+    stage.tween(1000, on(t => {
+      const k = smooth(t);
+      ball.at = mix(from, goal, k);
+      ball.at[1] += Math.sin(k * Math.PI) * 0.16;
+    }), on(() => {
+      delete ball.goal;
+      if (!plain) return join(ball, on, done);
+      ball.fresh = false;
+      done();
+    }));
+  }
+  function join(ball, on, done) {
+    const next = i => {
+      if (i >= ball.to.length) return done();
+      const [id, points] = ball.to[i];
+      const beam = { from: ball.id, to: id, color: i ? "c-surface" : "accent", width: i ? 3 : 7, grow: 0 };
+      stage.beams.push(beam);
+      stage.tween(i ? 260 : 420, on(t => { beam.grow = ease(t); }), on(() => {
+        if (!stage.focus.includes(id)) stage.focus.push(id);
+        stage.notes[id] = dec(points);
+        next(i + 1);
+      }));
+    };
+    next(0);
+  }
+  // a text drops in: its numbers first (unless quick), then the ball
+  function dropIn(ball, how, done) {
+    const on = move();
+    hideHint();
+    busy = true;
+    const end = () => { busy = false; done(); };
+    if (how || stage.still) return land(ball, on, end, how === "plain");
+    stage.focus = [];
+    strip(ball, on, () => { stage.focus = null; land(ball, on, end); });
+  }
+
+  // tap a ball: join it to its closest words
+  function explore(id) {
+    const on = move(), ball = stage.ball(id);
+    if (!ball.to) ball.to = closest(id);
+    stage.beams = []; stage.notes = {}; stage.focus = [id];
+    stage.look([id].concat(ball.to.map(t => t[0])), 700);
+    join(ball, on, () => {});
+  }
+  function overview() {
+    move();
+    stage.focus = null; stage.beams = []; stage.notes = {};
+    stage.home();
+  }
+
+  stage.onTouch = hideHint;
+  stage.onTap = id => {
+    hideHint();
+    if (busy) stage.finish(); // in a hurry: jump to the end of the flight
+    else if (id) explore(id);
+    else if (stage.focus) overview();
+  };
+
+  // ---------- the lesson ----------
+  const say = html => { $("feedback").innerHTML = html; };
+  function button(text, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn " + cls; b.textContent = text;
+    b.addEventListener("click", () => fn(b));
+    return b;
+  }
+  function keys(cls, ...buttons) { $("choices").className = "keys " + cls; $("choices").replaceChildren(...buttons); }
+  function drawScore() { $("score").textContent = `${s.right} / ${s.total}`; }
+
+  function ask() {
+    const r = ROUNDS[s.round];
+    move();
+    clear();
+    stage.home();
+    const show = () => {
+      say(r.ask);
+      keys("three", ...r.choices.map(c => button(c, "surf", b => answer(c, b))));
+    };
+    if (!r.before) return show();
+    say("First, watch this one land…");
+    keys("three");
+    dropIn(dropBall(r.before), "plain", show);
+  }
+
+  function answer(choice, picked) {
+    if (busy) return;
+    const r = ROUNDS[s.round], ok = choice === r.answer;
+    $("choices").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    picked.className = "btn accent is-picked";
+    clear(r.before);
+    dropIn(dropBall(r.drop, r.then ? 1 : 3), "", () => {
+      s.total += 1;
+      if (ok) s.right += 1;
+      drawScore();
+      say(`<span class="verdict ${ok ? "ok" : "no"}">${ok ? "✓ Right" : `✗ It was: ${r.answer}`}</span> ${r.why()}`);
+      const last = s.round === ROUNDS.length - 1;
+      const go = button(last ? "Now try your own words" : `Next: ${s.round + 2} of ${ROUNDS.length}`, "accent", () => {
+        s.round += 1;
+        if (last) free(); else ask();
+      });
+      keys("one", go);
+      go.focus({ preventScroll: true });
+      if (r.then) dropIn(dropBall(r.then, 1), "quick", () => {});
+    });
+  }
+
+  function free() {
+    move();
+    clear();
+    stage.home();
+    keys("one");
+    const n = WORDS.length + Object.keys(DATA.typed).length;
+    say(`${s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : ""}Your turn: guess, then drop in a word. I know ${n} everyday words.`);
+    $("type").hidden = false;
+    $("tries").hidden = false;
+    $("note").hidden = false;
+    note(true);
+  }
+
+  function look(typed) {
+    const w = typed.toLowerCase().replace(/[^a-z]/g, "");
+    return [w, w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y")].find(x => WORDS.includes(x) || has(DATA.typed, x));
+  }
+  function tryWord(typed) {
+    if (!typed.trim()) return;
+    const word = look(typed);
+    if (!word) { say(`I don't know <b>${ZetaUI.esc(typed.trim())}</b>. Try an everyday word, like <b>puppy</b>, <b>ocean</b> or <b>guitar</b>.`); return; }
+    clear();
+    let to = closest(word);
+    if (WORDS.includes(word)) explore(word);
+    else {
+      const t = DATA.typed[word];
+      to = [3, 5, 7].map(i => [WORDS[t[i]], t[i + 1] / 100]);
+      dropIn(ballOf("typed", word, t.slice(0, 3), to), "quick", () => {});
+    }
+    const best = to[0][1];
+    say(`<b>${word}</b> is closest to <b>${to[0][0]}</b> (${dec(best)}), then ${to[1][0]} (${dec(to[1][1])}) and ${to[2][0]} (${dec(to[2][1])}). ` +
+      (best >= 0.6 ? "That's a close match." : best >= 0.5 ? "That's a fair match."
+        : "That's weak. When nothing fits, you still get the least bad word, so real apps set a minimum score."));
+  }
+
+  $("type").addEventListener("submit", e => {
+    e.preventDefault();
+    tryWord($("word").value);
+    // ready for the next word; on a phone, close the keyboard so the map shows
+    if (window.matchMedia("(hover: hover)").matches) $("word").select(); else $("word").blur();
+  });
+  $("tries").append("Or try:", ...["puppy", "keyboard", "school"].map(w => {
+    const b = button(w, "", () => { $("word").value = w; tryWord(w); });
+    b.className = "";
+    return b;
+  }));
+
+  function note(inFree) {
+    $("note").innerHTML = `The scores are real, from the model ${DATA.model}. The map squeezes ${DATA.numbers} numbers into 3, so distances are only roughly right. `;
+    if (inFree) {
+      $("note").insertAdjacentHTML("beforeend", 'Next: <a href="../map.html?level=4">the Level 4 topics</a>.');
+    } else {
+      const skip = button("Skip to free play", "", free);
+      skip.className = "reset";
+      $("note").append(skip);
+    }
+  }
+
+  function start() {
+    s = { round: 0, right: 0, total: 0 };
+    $("type").hidden = true;
+    $("tries").hidden = true;
+    $("word").value = "";
+    drawScore();
+    note(false);
+    ask();
+  }
+  $("reset").addEventListener("click", start);
+  start();
+})();
+</script>
+</body>
+</html>
