@@ -26,7 +26,7 @@ test('after the Git lesson, one topic is ticked: Learn is not done, and every pa
   const storage = { 'zeta-topics': ticks(['basics.git']) };
   const next = /map\.html\?level=0&amp;topic=basics\.role/;
   const home = open('index', { storage }).html, quest = open('quest', { storage }).html, map = open('map', { storage }).html;
-  for (const html of [home, quest]) assert.match(html, /Do this next · Learn.*What an AI engineer does.*1 of 7 topics done/);
+  for (const html of [home, quest]) assert.match(html, /Do this next<.*class="kicker">Learn<.*What an AI engineer does.*1 of 7 topics done/);
   for (const html of [home, quest, map]) assert.match(html, next);
   assert.match(map, /id="rm-next"><a class="btn accent"[^>]*>Next: What an AI engineer does/);
   assert.equal(savesStep(quest, 0, 'learn'), false);
@@ -64,7 +64,7 @@ test('Roadmap: ticking leads from topic to topic, and after the last one to savi
 
 test('Quest: with every topic ticked, the line to save Learn is there, in its place, with the three commands', () => {
   const { html } = open('quest', { storage: { 'zeta-topics': ticks(core(0)) } });
-  assert.match(html, /Do this next · Learn.*Save your Learn step/);
+  assert.match(html, /Do this next<.*class="kicker">Learn<.*Save your Learn step/);
   assert.match(html, /id="save"><h3 class="h2">All 7 ticked\. Now save it\./);
   assert.ok(savesStep(html, 0, 'learn'));
   assert.match(html, /done: \[<\/span><span class="ln new" id="save-lines">\{ level: 0/);
@@ -76,7 +76,7 @@ test('Quest: with every topic ticked, the line to save Learn is there, in its pl
 test('Quest: Build tasks can be ticked, are kept on this device, and lead to the line for Build', () => {
   const storage = {}, options = { storage, progress: done('learn') };
   const { els, click } = open('quest', options);
-  assert.match(els.main.innerHTML, /Do this next · Build.*Make a virtual environment.*0 of 4 tasks done/);
+  assert.match(els.main.innerHTML, /Do this next<.*class="kicker">Build<.*Make a virtual environment.*0 of 4 tasks done/);
   assert.match(els.main.innerHTML, /\/blob\/main\/levels\/00-setup\/README\.md">.*Open the step-by-step guide/);
   for (const i of ['0', '1', '2']) click({ 'data-task': i });
   assert.deepEqual(JSON.parse(storage['zeta-tasks']), { '0-build': [0, 1, 2] });
@@ -86,7 +86,7 @@ test('Quest: Build tasks can be ticked, are kept on this device, and lead to the
   assert.ok(savesStep(els.main.innerHTML, 0, 'build'));
   click({ 'data-task': '1' }); // ticked by mistake
   assert.equal(savesStep(els.main.innerHTML, 0, 'build'), false);
-  assert.match(els.main.innerHTML, /Do this next · Build.*Write an API with two routes in FastAPI/);
+  assert.match(els.main.innerHTML, /Do this next<.*class="kicker">Build<.*Write an API with two routes in FastAPI/);
 });
 
 test('Quest: a task recorded in progress.js stays ticked, and demo ticks are not saved', () => {
@@ -109,7 +109,7 @@ test('Quest: Log and the boss have nothing to tick, so their line waits behind a
 
 test('a cleared level hands over to the next one; everything cleared leaves nothing to do', () => {
   const cleared = done('learn', 'build', 'log', 'boss');
-  assert.match(open('index', { progress: cleared }).html, /Do this next · Learn.*What an LLM is.*0 of 8 topics done/);
+  assert.match(open('index', { progress: cleared }).html, /Do this next<.*class="kicker">Learn<.*What an LLM is.*0 of 8 topics done/);
   assert.doesNotMatch(open('quest', { progress: cleared, search: '?level=0' }).html, /Do this next|save-lines/);
   const all = LEVELS.flatMap(lv => ['learn', 'build', 'log', 'boss'].map(step => ({ level: lv.id, step, date: '2026-12-01' })));
   for (const page of ['index', 'quest', 'map']) assert.doesNotMatch(open(page, { progress: { name: 'T', done: all } }).html, /Do this next|"now-tag">Next/);

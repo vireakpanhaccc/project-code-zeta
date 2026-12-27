@@ -272,13 +272,20 @@ svg { flex: none; }
 }
 
 /* ---------- the guide: what to do now, and how to save it ---------- */
-.guide { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; border: 3px solid var(--line); border-radius: 14px; box-shadow: 4px 4px 0 var(--line); }
-.guide-title { font: 700 24px/1.15 var(--font-head); margin-bottom: 4px; }
-.guide-count { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-weight: 600; }
-.guide-bar { flex: 1 1 150px; max-width: 320px; display: flex; gap: 4px; }
-.guide-bar > span { flex: 1; height: 14px; border: 2px solid var(--line); border-radius: 4px; }
+.guide { position: relative; display: flex; flex-direction: column; gap: 16px; margin-top: 14px; padding: 30px 18px 18px; border: 3px solid var(--line); border-radius: var(--radius); box-shadow: 6px 6px 0 var(--line); }
+/* a sticker on the edge of the box, like "Boss ahead" */
+.guide-flag { position: absolute; top: -19px; left: 14px; padding: 6px 12px; border: 3px solid var(--line); border-radius: 10px; box-shadow: 3px 3px 0 var(--line); transform: rotate(-2deg); font: 700 16px/1.1 var(--font-head); }
+.guide-what { display: flex; align-items: flex-start; gap: 14px; }
+.guide-what > div { min-width: 0; }
+.guide-what .ibox { box-shadow: 3px 3px 0 var(--line); }
+.guide-title { margin: 2px 0 4px; font: 700 24px/1.15 var(--font-head); }
+.guide-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; }
+.guide-count { flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+.guide-bar { display: flex; gap: 4px; }
+.guide-bar > span { flex: 1; height: 18px; border: 3px solid var(--line); border-radius: 6px; }
 @media (max-width: 640px) {
   .guide .wide-only, .page-head .sticker { display: none; } /* the button to press stays on the first screen */
+  .guide-go .btn { flex: 1 1 100%; }
 }
 .lesson-tag { flex: none; padding: 1px 8px; border: 2px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 700; }
 .save-box { display: flex; flex-direction: column; gap: 14px; min-width: 0; }

@@ -61,7 +61,8 @@
   function hasLesson(t) { return t.read.some(function (r) { return isLesson(r); }); }
   function isLesson(r) { return !/^https:\/\//.test(r[1]); }
 
-  // the same "Do this next" box on Home and Quest
+  // the same "Do this next" box on Home and Quest; colours and icons as in Home's Recent XP
+  var LOOK = { learn: ['blue', 'book'], build: ['accent', 'code'], log: ['violet', 'pencil'], boss: ['pink', 'sword'] };
   function box(n) {
     if (!n) return '';
     var lv = n.level, st = lv.steps[n.step], title, text, label, wide = '';
@@ -82,10 +83,13 @@
       title = st.title; text = st.desc; label = 'Open the step';
     }
     var bar = n.items.map(function (x) { return '<span class="' + (x.done ? 'lime' : x === n.item ? 'accent' : 'inset') + '"></span>'; }).join('');
-    return '<section class="guide surf" aria-label="Do this next"><p class="kicker">Do this next · ' + esc(st.name) + '</p>' +
-      '<div><p class="guide-title">' + esc(title) + '</p>' + (text ? '<p class="small' + wide + '">' + esc(text) + '</p>' : '') + '</div>' +
-      (n.total ? '<div class="guide-count"><span class="guide-bar" aria-hidden="true">' + bar + '</span><span class="small">' + esc(countText(n)) + ' done</span></div>' : '') +
-      '<a class="btn btn-lg accent" href="' + esc(href) + '">' + esc(label) + icon('arrow', 20, 3) + '</a></section>';
+    return '<section class="guide surf"><p class="guide-flag accent">Do this next</p>' +
+      '<div class="guide-what"><span class="ibox ibox-60 ' + LOOK[n.step][0] + '">' + icon(LOOK[n.step][1], 28) + '</span><div>' +
+      '<p class="kicker">' + esc(st.name) + '</p><p class="guide-title">' + esc(title) + '</p>' +
+      (text ? '<p class="small' + wide + '">' + esc(text) + '</p>' : '') + '</div></div>' +
+      '<div class="guide-go">' + (n.total ? '<div class="guide-count"><span class="guide-bar" aria-hidden="true">' + bar + '</span>' +
+      '<span class="small">' + esc(countText(n)) + ' done</span></div>' : '') +
+      '<a class="btn btn-lg accent" href="' + esc(href) + '">' + esc(label) + icon('arrow', 20, 3) + '</a></div></section>';
   }
 
   // ---------- saving: the new lines in their place, then copy, paste, push ----------

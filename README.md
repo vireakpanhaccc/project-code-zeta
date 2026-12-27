@@ -40,7 +40,7 @@ docs/learn/       the interactive Learn pages
 docs/levels.js    the seasons and levels: steps, XP, core and extra topics, bosses
 docs/progress.js  my finished steps and topics, with dates; XP, rank, streak and badges come from it
 tests/            checks for the site: node --test tests/*.test.js
-tools/            scripts that make data for the lessons
+tools/            scripts that make data for the lessons, and stamp.js: run it after changing a style or script in docs/
 app/              my app: it starts at Level 1 and grows to Level 9
 levels/           Level 0 and the math spin-off
 LOG.md            the learning log

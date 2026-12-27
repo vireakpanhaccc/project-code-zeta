@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const Z = require('../docs/assets/zeta-core.js');
+const stamp = require('../tools/stamp.js');
 const { DOCS, loadLevels, runPage, tagProblems } = require('./helpers');
 
 function walk(dir) {
@@ -47,9 +48,21 @@ test('page scripts named in the HTML files load in the right order', () => {
   for (const name of ['index.html', 'map.html', 'quest.html', 'cleared.html']) {
     const f = path.join(DOCS, name);
     assert.ok(fs.existsSync(f), `${name} is missing`);
-    const srcs = [...fs.readFileSync(f, 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+    const srcs = [...fs.readFileSync(f, 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1].split('?')[0]);
     assert.deepEqual(srcs.slice(0, shared.length), shared, name);
     assert.equal(srcs.length, shared.length + 1, `${name} should load one page script after the shared ones`);
+  }
+});
+
+test('a page never mixes new and old files: styles and scripts carry the stamp of their content', () => {
+  assert.equal(stamp.pages().length, htmlFiles.length);
+  for (const f of stamp.pages()) {
+    const html = fs.readFileSync(f, 'utf8'), name = path.relative(DOCS, f);
+    assert.ok(html === stamp.stamped(f), name + ' has old stamps. Run: node tools/stamp.js');
+    assert.match(html, /zeta\.css\?v=[0-9a-f]{8}"/, name);
+    // progress.js is edited by hand, so it has no stamp: the page asks for a new copy every time
+    assert.doesNotMatch(html, /src="progress\.js(\?v=\w*)?"/, name);
+    if (html.includes('assets/guide.js')) assert.match(html, /<script src="progress\.js\?' \+ Date\.now\(\) \+ '"><\\\/script>/, name);
   }
 });
 
@@ -86,7 +99,7 @@ test('every page and both top bars use the logo', () => {
 test('Home renders real progress (a fresh start)', () => {
   const { els, html } = rendered('assets/home.js');
   assert.match(html, /Level 0 is waiting\./);
-  assert.match(html, /Do this next · Learn.*What an AI engineer does.*0 of 7 topics done/);
+  assert.match(html, /Do this next<.*class="kicker">Learn<.*What an AI engineer does.*0 of 7 topics done/);
   assert.match(html, /class="btn btn-lg accent" href="map\.html\?level=0&amp;topic=basics\.role">Open this topic/);
   assert.match(html, /300 XP total/);
   assert.match(html, /No XP yet/);
@@ -99,7 +112,7 @@ test('Home renders real progress (a fresh start)', () => {
 test('Home renders demo progress', () => {
   const { els, html } = rendered('assets/home.js', { search: '?demo' });
   assert.match(html, /Level 1 is waiting\./);
-  assert.match(html, /Do this next · Build.*Pick your app&#39;s subject.*0 of 4 tasks done/);
+  assert.match(html, /Do this next<.*class="kicker">Build<.*Pick your app&#39;s subject.*0 of 4 tasks done/);
   assert.match(html, /href="quest\.html\?level=1&amp;demo=1#step-build">See the tasks/);
   assert.match(html, /Apprentice/);
   assert.match(html, /380<\/span> \/ 900/);
