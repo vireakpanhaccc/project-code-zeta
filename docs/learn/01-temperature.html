@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 1 · Some like it hot</title>
+<meta name="description" content="Every word gets a slice of a 3D pizza and a falling olive picks the next one. Turn up the heat and see what temperature does to a language model, one guess at a time.">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../assets/logo-180.png">
+<script>(function(){var t;try{t=localStorage.getItem('zeta-theme')}catch(e){}if(t!=='light'&&t!=='dark'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/zeta.css">
+<link rel="stylesheet" href="../assets/lesson.css">
+<style>
+  .space { --cold: #7CC6FE; --mild: #FFF6E5; --hot: #FF6B4A; }
+  .space-hint { top: auto; bottom: 8px; }
+  /* what the model has read so far, over the stage */
+  .strip { position: absolute; left: 6px; right: 6px; top: 6px; padding: 4px 9px 5px; border: 2px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--c-surface) 90%, transparent); font: 600 14px/1.45 var(--font-body); overflow-wrap: anywhere; pointer-events: none; }
+  .strip p { min-height: calc(1.45em * var(--lines)); }
+  .strip mark { padding: 0 4px; border-radius: 5px; background: var(--accent); color: #111; }
+  .strip i { display: inline-block; width: 2.2em; border-bottom: 3px solid var(--line); vertical-align: -2px; }
+  .strip b { margin-right: 3px; font-family: var(--font-mono); }
+  .heat { position: absolute; left: 8px; bottom: 8px; padding: 2px 9px; border: 2px solid #111; border-radius: 8px; color: #111; font-size: 12px; font-weight: 700; pointer-events: none; }
+  .heat b { font: 700 14px var(--font-mono); }
+  .story { display: block; width: 100%; height: calc(4.05em + 18px); padding: 6px 10px; border: 3px solid var(--line); border-radius: 12px; background: var(--c-inset); color: inherit; font: 500 16px/1.35 var(--font-body); resize: none; }
+  .story:focus-visible { outline: 3px solid var(--c-ink); outline-offset: 2px; }
+  .feedback.tall { min-height: 4.35em; } /* room for three lines, so the buttons below it stay where they are */
+  .rate output { min-width: 2em; }
+  .rate input::-webkit-slider-runnable-track { background: linear-gradient(90deg, #7CC6FE, #FFF6E5, #FF6B4A); }
+  .rate input::-moz-range-track { background: linear-gradient(90deg, #7CC6FE, #FFF6E5, #FF6B4A); }
+  .rate input::-webkit-slider-thumb { background: var(--accent); }
+  .rate input::-moz-range-thumb { background: var(--accent); }
+  .keys.four { grid-template-columns: repeat(4, 1fr); }
+
+  @media (min-width: 900px) {
+    .space-hint { top: auto; bottom: 14px; }
+    .strip { left: 12px; right: 12px; top: 12px; padding: 8px 16px 9px; border-width: 3px; font-size: 20px; }
+    .strip p { min-height: calc(1.45em * var(--wide)); }
+    .heat { left: 14px; bottom: 14px; padding: 4px 12px; font-size: 15px; }
+    .heat b { font-size: 18px; }
+    .story { height: calc(8.1em + 22px); padding: 8px 14px; font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="lesson lesson-3d">
+  <header id="topbar"><a class="link" href="../map.html">← Roadmap</a></header>
+  <main id="main" tabindex="-1">
+    <div class="lesson-head">
+      <div class="lesson-meta">
+        <span class="tag">Level 1<span class="wide"> · How LLMs Work</span></span>
+        <span class="score">Guesses right: <strong id="score">0 / 0</strong><button type="button" class="reset" id="reset">Start over</button></span>
+      </div>
+      <h1>Some like it hot</h1>
+      <p class="lesson-intro">What temperature does to a model's next word.</p>
+    </div>
+
+    <section class="space surf" aria-label="The pizza">
+      <canvas id="space" tabindex="0" role="img" aria-label="A pizza on a plate. Every word the model knows gets a slice, as wide as its chance to come next. The arrow keys turn the plate, plus and minus zoom."></canvas>
+      <div class="strip" id="strip" hidden></div>
+      <p class="heat" id="heat" hidden></p>
+      <p class="space-hint gone" id="hint"></p>
+    </section>
+
+    <div class="lesson-side">
+      <section class="card surf controls" aria-label="Your guess">
+        <p class="feedback" id="feedback" aria-live="polite">Fetching a tiny language model, about 1 MB…</p>
+        <noscript><p class="feedback">This lesson needs JavaScript to run the model.</p></noscript>
+        <textarea class="story" id="story" aria-label="Your story" maxlength="2600" spellcheck="false" autocapitalize="sentences" hidden></textarea>
+        <label class="rate" id="play" hidden><span>Temperature</span><input type="range" id="slide" min="0" max="2" step="0.1" value="1"><output id="now">1</output></label>
+        <div class="keys three" id="choices"></div>
+      </section>
+      <p class="small" id="note"></p>
+    </div>
+  </main>
+</div>
+
+<script src="../assets/zeta-ui.js"></script>
+<script>if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");</script>
+<script src="../assets/space3d.js"></script>
+<script src="../assets/pizza3d.js"></script>
+<script src="../assets/story-model-data.js"></script>
+<script src="../assets/story-model.js"></script>
+<script>
+(() => {
+  if (!window.ZetaPizza) return;
+  const $ = id => document.getElementById(id);
+  const say = html => { $("feedback").innerHTML = html; };
+  const Model = window.ZetaStory;
+  if (!Model) return say("The model didn't arrive. Check your connection and load this page again.");
+  const { mix, smooth, clamp } = ZetaSpace, { percent } = ZetaPizza;
+
+  // ---------- the pizza ----------
+  const HOME = { yaw: -0.14, pitch: 0.9, zoom: 1, at: [0, -0.7, 0] };
+  const stage = ZetaSpace.stage($("space"), { home: HOME, sway: 0.08, lines: 4 });
+  const scene = stage.land = ZetaPizza.make(stage);
+  const NAMED = 8, OTHERS = (Model.count - NAMED).toLocaleString("en-US"), ALL = Model.count.toLocaleString("en-US");
+  let s, busy = false, turnNo = 0, seen = "", heat = 1;
+  let now = null;   // the pizza on the plate, and the text it is for
+  let plan = [];    // the shares it is on its way to, for the question about it
+
+  // Let the model read a text: a score for every token it knows, the best ones first.
+  function read(text, fresh = text.length) {
+    const ids = Model.read(text), known = ids.filter(id => id !== Model.UNKNOWN), scores = Model.scores(known);
+    const order = Array.from(scores.keys()).filter(id => id !== Model.UNKNOWN).sort((a, b) => scores[b] - scores[a]);
+    return { text, fresh, scores, order, long: known.length, odd: known.length < ids.length, names: order.slice(0, NAMED).map(id => Model.label(text, id)) };
+  }
+  const rest = list => list.slice(NAMED).reduce((a, b) => a + b, 0); // what the crumbs have together
+  const shares = (pie, temperature = heat) => { const p = Model.chances(pie.scores, temperature); return pie.order.map(id => p[id]); };
+  scene.name = i => Model.label(now.text, now.order[i]);
+
+  // Every new move gets a number. Steps left over from an older move see that it changed, and stop.
+  function move() {
+    const mine = ++turnNo;
+    busy = false;
+    return fn => (...args) => { if (mine === turnNo) fn(...args); };
+  }
+  // One part after another: [ms, begin], where begin gives back what to do with 0 to 1.
+  function play(on, parts, done) {
+    if (!parts.length) return done && done();
+    const [ms, begin] = parts[0], step = begin && begin();
+    stage.tween(ms, on(step || (() => {})), on(() => play(on, parts.slice(1), done)));
+  }
+
+  function setHeat(to) {
+    heat = scene.heat = to;
+    const shown = String(Math.round(to * 10) / 10);
+    $("heat").innerHTML = `Temperature <b>${shown}</b>`;
+    $("heat").style.setProperty("background", `color-mix(in srgb, var(--${to < 1 ? "cold" : "hot"}) ${Math.round(Math.abs(to - 1) * 100)}%, var(--mild))`);
+    $("slide").value = shown;
+    $("now").textContent = shown;
+  }
+  // the same words at another temperature, through everything in between
+  const warm = to => () => { const was = heat; return t => { setHeat(t < 1 ? was + (to - was) * smooth(t) : to); scene.serve(shares(now)); }; };
+  // the pizza turns into the one for another text
+  function swap(pie, to = heat) {
+    const a = shares(now), b = shares(pie, to), was = heat;
+    now = pie;
+    scene.names = pie.names;
+    return t => { if (to !== was) setHeat(t < 1 ? was + (to - was) * smooth(t) : to); scene.serve(t < 1 ? mix(a, b, smooth(t)) : shares(pie)); };
+  }
+  const cutting = () => t => { scene.cut = t; };
+  // Put a pizza on the plate for this text and temperature. One that isn't cut is just there.
+  function table(on, text, to, cut = 1) {
+    const pie = read(text), there = now && scene.cut === 1 && cut;
+    plan = shares(pie, to);
+    Object.assign(scene, { olives: [], up: null, counts: null, over: -1, crumbs: `${OTHERS} others` });
+    if (there) return play(on, [[600, now.text === text ? warm(to) : () => swap(pie, to)]]);
+    now = pie;
+    setHeat(to);
+    scene.serve(shares(pie), pie.names);
+    scene.cut = cut;
+  }
+
+  // The next word: an olive falls on a random spot, the slice it hits goes up, and the pizza changes for the longer text.
+  // Or it falls on the slice somebody chose. With stay, the pizza stays as it is.
+  function bite(ms, told, chosen = -1, stay = false) {
+    return [ms, () => {
+      const u = chosen < 0 ? Math.random() : scene.ends[chosen] - scene.share(chosen) / 2, i = chosen < 0 ? scene.hit(u) : chosen, id = now.order[i], olive = { u, far: 0.42 + 0.33 * Math.random(), high: 1.6 }, up = { i, by: 0, name: scene.name(i), share: scene.share(i) };
+      let turn = null;
+      Object.assign(scene, { olives: [olive], up: null, over: -1 });
+      return t => {
+        const fall = clamp(t / 0.4, 0, 1), back = clamp((t - 0.7) / 0.3, 0, 1);
+        olive.high = 1.6 * (1 - fall * fall);
+        if (fall === 1) { scene.up = up; up.by = smooth(clamp((t - 0.4) / 0.15, 0, 1)) * (1 - smooth(clamp(back * 1.6, 0, 1))); }
+        if (t >= 0.7 && !turn) {
+          const text = Model.add(now.text, id), fresh = now.text.length;
+          turn = stay ? () => {} : swap(read(text, fresh));
+          told({ name: up.name, share: up.share, end: id === Model.END, text, fresh });
+        }
+        if (turn) turn(back);
+        if (t === 1) Object.assign(scene, { olives: [], up: null });
+      };
+    }];
+  }
+  // word after word, until enough() says so
+  function tell(on, ms, enough, told, done) {
+    let over = false;
+    (function next() {
+      if (over || enough()) return done(over);
+      play(on, [bite(typeof ms === "function" ? ms() : ms, w => { over = w.end; told(w); })], next);
+    })();
+  }
+
+  // ---------- the text over the stage ----------
+  const safe = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  // the text, its newest word marked, and a gap for the next one
+  const line = (text, fresh, gap = true) => safe(text.slice(0, fresh)) + (fresh < text.length ? (/^\s/.test(text.slice(fresh)) ? " " : "") + `<mark>${safe(text.slice(fresh).trim())}</mark>` : "") + (gap ? " <i></i>" : "");
+  // lines and wide: how many lines to keep free for every row, on a phone and on a big screen
+  function strip(rows, lines = 1, wide = 1) {
+    $("strip").hidden = false;
+    $("strip").innerHTML = rows.map(r => `<p style="--lines: ${lines}; --wide: ${wide}">${r}</p>`).join("");
+    fit(400);
+  }
+  const showText = (lines, wide) => strip([line(now.text, now.fresh)], lines, wide);
+  // the badges in the corners of the stage: the names stay clear of them
+  function corners() {
+    const at = $("space").getBoundingClientRect();
+    scene.taken = ["heat", "hint"].filter(id => !$(id).hidden && !$(id).classList.contains("gone")).map(id => {
+      const box = $(id).getBoundingClientRect();
+      return { x: box.left - at.left - 2, y: box.top - at.top - 2, w: box.width + 4, h: box.height + 4 };
+    });
+    stage.wake();
+  }
+  function badge(on) { $("heat").hidden = !on; corners(); }
+  function hint(text) { $("hint").textContent = text; $("hint").classList.toggle("gone", !text); corners(); }
+  // The plate, as big as it fits below that text, with some room at its sides for names.
+  function fit(ms, home) {
+    corners();
+    const v = stage.view, small = v.w < 560, top = $("strip").getBoundingClientRect().height + (small ? 10 : 20), key = `${v.w} ${v.h} ${Math.round(top)}`;
+    if (key === seen && !home) return;
+    seen = key;
+    scene.top = top;
+    const edge = small ? 8 : 18, side = small ? 24 : 54, wide = v.w - side * 2, tall = v.h - top - edge * 2;
+    const cam = { yaw: home ? HOME.yaw : stage.cam.yaw, pitch: home ? HOME.pitch : stage.cam.pitch, zoom: 1, at: HOME.at };
+    const spots = [];
+    for (let i = 0; i < 24; i++) for (const y of [ZetaSpace.FLOOR - 0.07, ZetaSpace.FLOOR + 0.13]) spots.push([Math.sin(i / 24 * 2 * Math.PI) * ZetaSpace.RIM, y, Math.cos(i / 24 * 2 * Math.PI) * ZetaSpace.RIM]);
+    for (let i = 0; i < 9; i++) {
+      const on = spots.map(p => ZetaSpace.project(p, cam, v)), xs = on.map(p => p.x), ys = on.map(p => p.y), px = v.unit * cam.zoom;
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      cam.at = ZetaSpace.unturn([((x0 + x1) / 2 - v.w / 2) / px, (top + edge + tall / 2 - (y0 + y1) / 2) / px, 0], cam);
+      cam.zoom = clamp(cam.zoom * Math.min(wide / (x1 - x0), tall / (y1 - y0)), 0.3, 2.4);
+    }
+    stage.moveTo(cam, ms);
+  }
+
+  // ---------- the rounds ----------
+  const GIRL = "There was a little girl named", SUN = "The sun is made of";
+  const stops = () => (now.text.match(/\./g) || []).length;
+  const had = {}; // numbers from before a change, for the explanation after it
+  const ROUNDS = [
+    { set(on) { table(on, GIRL, 1, 0); showText(); },
+      ask: `A tiny language model has just read “${GIRL}”. What comes out of it?`,
+      choices: ["One word", "A whole story", "A chance for every word"], answer: "A chance for every word",
+      act(on, done) { play(on, [[1900, cutting], [250]], done); },
+      why: () => `It knows ${ALL} <b>tokens</b>: words, pieces of words and marks. Each gets a slice, and the likelier it comes next, the bigger the slice. ${now.names[0]} is its favourite, and most others are crumbs.` },
+
+    { set(on) { table(on, GIRL, 1); showText(); },
+      ask: () => `Now an olive falls on a random spot, and the slice it hits is the <b>next word</b>. If you drop 100 olives, how many hit ${now.names[0]}'s slice of ${percent(plan[0])}?`,
+      choices: () => ["All 100", `About ${Math.round(plan[0] * 100)}`, "About 13"], answer: () => `About ${Math.round(plan[0] * 100)}`,
+      act(on, done) {
+        const rain = Array.from({ length: 100 }, (v, k) => { const u = Math.random(); return { u, far: Math.sqrt(0.05 + 0.7 * Math.random()), high: null, i: scene.hit(u), start: k / 100 * 0.86 }; });
+        scene.olives = rain;
+        play(on, [[3200, () => t => {
+          scene.counts = Array(NAMED + 1).fill(0);
+          rain.forEach(o => {
+            const fall = clamp((t - o.start) / 0.14, 0, 1);
+            o.high = fall ? 1.7 * (1 - fall * fall) : null;
+            if (fall === 1) scene.counts[Math.min(o.i, NAMED)] += 1;
+          });
+        }], [350]], done);
+      },
+      why: () => `It was <b>${scene.counts[0]}</b> this time. The model drops one olive for every word it writes. So if you ask the same thing twice, you can get two different answers.` },
+
+    { set(on) { table(on, GIRL, 1); showText(); badge(true); },
+      ask: () => `<b>Temperature</b> is a number that changes the slices before the olive falls. At 1 they stay as they are. What happens to ${now.names[0]}'s ${percent(plan[0])} at 0.5?`,
+      choices: ["It grows", "It shrinks", "Nothing"], answer: "It grows",
+      act(on, done) { had.first = plan[0]; play(on, [[1800, warm(0.5)], [250]], done); },
+      why: () => `From ${percent(had.first)} to ${percent(scene.share(0))}. At 0.5 every chance is multiplied by itself, and then they all grow until the pizza is full again. The favourite wins, and the small ones fade away.` },
+
+    { set(on) { table(on, GIRL, 0.5); showText(); badge(true); },
+      ask: () => `Even colder: at <b>0</b> the favourite gets the whole pizza. The model writes a story, one olive for every word, and then starts again. What is the second story like?`,
+      choices: ["The same", "A new one", "Half the same"], answer: "The same",
+      act(on, done) {
+        const rows = [];
+        const show = () => strip([0, 1].map(k => `<b>${k + 1}</b>…` + (k < rows.length ? line(rows[k].text.slice(GIRL.length), rows[k].fresh - GIRL.length, k === rows.length - 1) : "")), 2, 1);
+        const run = () => {
+          const k = rows.push({ text: GIRL, fresh: GIRL.length }) - 1;
+          show();
+          tell(on, k ? 170 : 230, () => stops() > 1, () => { Object.assign(rows[k], { text: now.text, fresh: now.fresh }); show(); }, () => {
+            if (k) return play(on, [[300]], done);
+            play(on, [[350], [250, () => swap(read(GIRL))]], run);
+          });
+        };
+        play(on, [[1000, warm(0)], [250]], run);
+      },
+      why: "The olive always hits the favourite. That's handy if you want the same answer every time (big services can still differ a little). But it's dull, and it can go in circles: “play games and play games”." },
+
+    { set(on) { table(on, GIRL, 1); showText(); badge(true); },
+      ask: () => `Now the other way, up to <b>2</b>. The ${OTHERS} others have ${percent(rest(plan))} together at temperature 1. Who gets the most at 2?`,
+      choices: () => [now.names[0], now.names[1], "The others"], answer: "The others",
+      act(on, done) {
+        had.crumbs = rest(plan);
+        play(on, [[2000, warm(2)], [500, () => { had.hot = rest(shares(now)); }]], () => {
+          let words = 0;
+          showText(3, 2);
+          tell(on, () => words ? 250 : 1300, () => words > 13, () => { words += 1; showText(3, 2); }, done);
+        });
+      },
+      why: () => `The others went from ${percent(had.crumbs)} to ${percent(had.hot)}. One strange word leads to the next, and the story falls apart. A setting called <b>top-p</b> throws the crumbs away before the olive falls.` },
+
+    { set(on) { table(on, SUN, 1, 0); showText(); badge(false); },
+      ask: "Down to <b>0</b> again, so it always takes its favourite. How does this model finish “The sun is made of”?",
+      choices: ["gas", "fire", "candy"], answer: "candy",
+      act(on, done) {
+        badge(true);
+        play(on, [[1500, cutting], [800], [1300, warm(0)], [200], bite(1300, w => strip([line(w.text, w.fresh, false)]), -1, true)], done);
+      },
+      why: "It has only read simple stories, and there candy fits best. Temperature 0 gives you its <b>favourite</b>, not the truth. Big models can sound just as sure and be just as wrong: that's a <b>hallucination</b>." }
+  ];
+
+  // ---------- the lesson ----------
+  const value = v => typeof v === "function" ? v() : v;
+  const verdict = (ok, text) => `<span class="verdict ${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${text}</span> `;
+  function button(text, cls, fn) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "btn " + cls; b.textContent = text;
+    b.addEventListener("click", () => fn(b));
+    return b;
+  }
+  function keys(cls, ...buttons) { $("choices").className = "keys " + cls; $("choices").replaceChildren(...buttons); }
+  function drawScore() { $("score").textContent = `${s.right} / ${s.total}`; }
+
+  function ask() {
+    const r = ROUNDS[s.round], on = move();
+    r.set(on);
+    fit(700, true);
+    say(value(r.ask));
+    s.open = true;
+    hint(s.round ? "" : "Drag to turn");
+    keys("three", ...value(r.choices).map(c => button(c, "surf", b => answer(c, b))));
+  }
+  function answer(choice, picked) {
+    if (busy || !s.open) return;
+    const r = ROUNDS[s.round], right = value(r.answer), ok = choice === right;
+    s.open = false;
+    stage.finish();
+    hint("");
+    $("choices").querySelectorAll("button").forEach(b => { b.disabled = true; });
+    picked.className = "btn accent is-picked";
+    const on = move();
+    busy = true;
+    r.act(on, on(() => result(ok, ok ? "Right" : `It was: ${right}`, value(r.why))));
+  }
+  function result(ok, text, why) {
+    busy = false;
+    s.total += 1;
+    if (ok) s.right += 1;
+    drawScore();
+    say(verdict(ok, text) + why);
+    const last = s.round === ROUNDS.length - 1;
+    const next = button(last ? "Now try it yourself" : `Next: ${s.round + 2} of ${ROUNDS.length}`, "accent", () => {
+      s.round += 1;
+      if (last) free(); else ask();
+    });
+    keys("one", next);
+    next.focus({ preventScroll: true });
+  }
+
+  // ---------- free play ----------
+  const STARTS = ["One day, a dragon", "The pirate found a", "The cat sat on the", "The king lost his", "In space, a robot", "The witch opened the box and saw"];
+  const FULL = Model.ROOM - 12;
+  let playing = false, telling = false, start = -1, home = "", more = null;
+  function free() {
+    move();
+    stage.finish();
+    s.open = false;
+    playing = true;
+    $("feedback").classList.toggle("tall", true);
+    badge(false);
+    $("play").hidden = $("story").hidden = false;
+    more = button("Write on", "accent", () => telling ? stop() : writeOn());
+    keys("four", button("One word", "surf", oneWord), more, button("Again", "surf", again), button("New start", "surf", () => another()));
+    start = -1;
+    setHeat(1);
+    another(s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : "");
+    note('This model, <a href="https://huggingface.co/SimpleStories/SimpleStories-V2-1.25M" target="_blank" rel="noopener">SimpleStories</a>, is tiny: 1.2 million numbers. Big ones have billions, but pick their words in the same way. In your own code, many models let you set the temperature. Claude\'s newest ones don\'t: leave it out there, or you get an error. Next: <a href="../map.html?level=1">the Level 1 topics</a>.', true);
+  }
+  // Put this text on the plate: typed by hand, or a start to go back to.
+  function put(text, ms = 350) {
+    const on = move(), pie = read(text);
+    quiet();
+    Object.assign(scene, { olives: [], up: null, counts: null, over: -1, cut: 1, crumbs: `${OTHERS} others` });
+    play(on, [[ms, () => swap(pie)]]);
+    showStory();
+  }
+  function quiet() { telling = false; if (more) more.textContent = "Write on"; }
+  function another(before = "") {
+    start = (start + 1) % STARTS.length;
+    home = STARTS[start];
+    put(home);
+    $("story").value = home;
+    say(before + "Type the start of a story, or take this one. <b>Guess</b> the next word, then press One word.");
+    hint("Tap a slice");
+  }
+  function again() {
+    put(home);
+    $("story").value = home;
+    say(`The same start again. ${heat ? "Will it write the same story?" : "At 0 it has no choice."}`);
+  }
+  // the end of the story over the stage, and all of it in the box
+  function showStory(write) {
+    const room = Math.max(24, Math.floor(stage.view.w / (stage.view.w < 560 ? 8.6 : 11.5)) - 7);
+    let from = Math.max(0, now.text.length - room);
+    if (from) from = Math.min(now.fresh, now.text.indexOf(" ", from) + 1 || now.fresh);
+    strip([(from ? "…" : "") + line(now.text.slice(from), now.fresh - from)]);
+    if (write) { $("story").value = now.text; $("story").scrollTop = $("story").scrollHeight; }
+  }
+  const full = () => now.long >= FULL;
+  const FULL_UP = `That's as much as this model can read at once: ${Model.ROOM} tokens, its <b>context window</b>. Take a new start.`;
+  const told = () => showStory(true);
+  const quoted = name => name.startsWith("“") ? name : `“${safe(name)}”`;
+  function oneWord() {
+    if (!telling) stage.finish(); // the word before this one
+    quiet();
+    if (full()) return say(FULL_UP);
+    let hit = null;
+    const on = move();
+    hint("");
+    play(on, [bite(1500, w => { hit = w; told(w); })], () => say(hit.end ? `The olive hit <b>the end</b>, a slice of ${percent(hit.share)}. Write on, or take a new start.` : `The olive hit <b>${quoted(hit.name)}</b>, a slice of ${percent(hit.share)}. What comes next?`));
+  }
+  function writeOn() {
+    stage.finish();
+    if (full()) return say(FULL_UP);
+    const on = move();
+    let words = 0;
+    telling = true;
+    more.textContent = "Stop";
+    hint("");
+    say("It's writing. Turn the heat up or down while it does.");
+    tell(on, 260, () => full() || words > 70 || (words > 34 && /[.!?]"?$/.test(now.text)), w => { words += 1; told(w); }, over => {
+      quiet();
+      say((over ? "<b>The end.</b> " : full() ? FULL_UP + " " : "") + (heat ? "Press Again and Write on: do you get the same story?" : "Press Again and Write on: at 0 you get the same story."));
+    });
+  }
+  function stop() {
+    move();
+    quiet();
+    Object.assign(scene, { olives: [], up: null });
+    scene.serve(shares(now));
+    stage.wake();
+    say("Stopped. You can change the text and let it write on.");
+  }
+  // the learner picks a slice
+  function choose(i) {
+    const id = now.order[i], name = scene.name(i), much = percent(scene.share(i));
+    if (full()) return say(FULL_UP);
+    const on = move();
+    quiet();
+    hint("");
+    play(on, [bite(900, told, i)], () => say(id === Model.END ? "You ended the story there." : `You picked <b>${quoted(name)}</b>. The model gave it ${much}.`));
+  }
+  $("story").addEventListener("input", () => {
+    home = $("story").value;
+    put(home, 160);
+    say(now.odd ? "This model only knows English letters, digits and marks, so it skips the rest." : full() ? FULL_UP : "Every letter you type changes the pizza.");
+    hint("");
+  });
+  $("slide").addEventListener("input", () => {
+    setHeat(Number($("slide").value));
+    if (telling) return; // the next word uses it
+    stage.finish();
+    scene.serve(shares(now));
+    stage.wake();
+    say(`At ${$("now").textContent}, <b>${quoted(now.names[0])}</b> has ${percent(scene.share(0))} and the ${OTHERS} others have ${percent(rest(shares(now)))}. ` + (heat === 0 ? "Every story is the same now." : heat <= 0.6 ? "It plays safe now." : heat <= 1.2 ? "Every story is a new one." : "Soon it won't make sense."));
+  });
+  stage.onTouch = () => hint("");
+  stage.onTap = (id, x, y) => {
+    if (busy) return stage.finish(); // in a hurry: jump to the end
+    if (!playing) return;
+    if (telling) return stop();
+    stage.finish();
+    const i = scene.slice(x, y);
+    if (i >= 0) choose(i);
+  };
+  $("space").addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { scene.over = -1; stage.wake(); } });
+  window.addEventListener("resize", () => { if (s) fit(1); });
+
+  function note(text, inFree) {
+    $("note").innerHTML = text + " ";
+    if (inFree) return;
+    const skip = button("Skip to free play", "", free);
+    skip.className = "reset";
+    $("note").append(skip);
+  }
+
+  function begin() {
+    s = { round: 0, right: 0, total: 0 };
+    playing = false;
+    $("feedback").classList.toggle("tall", false);
+    quiet();
+    $("play").hidden = $("story").hidden = true;
+    badge(false);
+    note("Nothing here is faked: a small language model runs on this page and works out every slice.");
+    drawScore();
+    ask();
+  }
+  $("reset").addEventListener("click", begin);
+  begin();
+})();
+</script>
+</body>
+</html>

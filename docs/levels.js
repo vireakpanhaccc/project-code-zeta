@@ -51,6 +51,7 @@
     openRouter: ["OpenRouter quickstart", "https://openrouter.ai/docs/quickstart"],
     tfjs: ["Transformers.js docs", "https://huggingface.co/docs/transformers.js/index"],
 
+    hotLesson: ["Some like it hot on this site", "learn/01-temperature.html"],
     mapLesson: ["The meaning map on this site", "learn/04-embeddings.html"],
     catLesson: ["Honey, I stretched the cat on this site", "learn/math-vectors.html"],
     hillLesson: ["Downhill in the dark on this site", "learn/math-gradient.html"],
@@ -172,7 +173,7 @@
       tagline: "Tokens, context and your first model call",
       goal: "Understand what happens between your message and the reply.",
       requires: 0, branch: "LLMs", badge: "First Words",
-      learn: { title: "Follow one prompt", desc: "Watch text turn into tokens and a reply, guessing each step." },
+      learn: { title: "Some like it hot", desc: "Watch a tiny model pick its next word, then turn up the heat.", page: "learn/01-temperature.html" },
       build: {
         title: "A chatbot in your terminal",
         desc: "The start of your app. Pick a subject you care about.",
@@ -181,11 +182,11 @@
       },
       boss: { name: "The Hallucination", check: "Your chatbot remembers what you said two messages ago" },
       topics: [
-        core("llm.what", "What an LLM is", "A model trained on a huge amount of text to predict the next piece, again and again.", "You can explain why the same question can get different answers.", R.llmShort, R.llmCourse),
+        core("llm.what", "What an LLM is", "A model trained on a huge amount of text to predict the next piece, again and again.", "You can explain why the same question can get different answers.", R.hotLesson, R.llmShort, R.llmCourse),
         core("llm.training", "Training vs inference", "Training is how a model learns, before you ever use it. Inference is using it, every time you send a message.", "You can say which of the two your app does.", R.llmCourse),
         core("llm.tokens", "Tokens", "The chunks of text a model reads and writes. You usually pay and wait per token.", "You guess the token count of a sentence, then check it.", R.tokenPlay, R.tokenizers),
         core("llm.context", "Context window", "The most text a model can handle at once, counting your input and its reply.", "You can say what happens when a chat grows past it.", R.contextWindows),
-        core("llm.temperature", "Temperature", "How much randomness goes into picking the next token.", "You predict how low and high temperature change the replies, then try it.", R.glossary),
+        core("llm.temperature", "Temperature", "How much randomness goes into picking the next token.", "You predict how low and high temperature change the replies, then try it.", R.hotLesson, R.glossary),
         core("llm.first-call", "Your first API call", "Sending system, user and assistant messages to a model from your own code.", "Your script prints a reply from a model.", R.firstCall),
         core("llm.made-up", "Made-up answers", "Models can sound sure and be wrong. This is called hallucination.", "You can show one wrong answer and say why it may have happened.", R.hallucinations),
         core("llm.cutoff", "Knowledge cutoff", "A model doesn't know what happened after its training data ends.", "You can say how your app would get newer facts.", R.glossary),

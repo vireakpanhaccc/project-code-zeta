@@ -146,7 +146,7 @@ test('demo story: badges, skills and the activity feed', () => {
   assert.equal(s.skills.Data, 0);
   assert.equal(s.skills.Safety, 0);
   assert.equal(s.events.length, 5);
-  assert.equal(s.events[0].title, 'Finished Learn: Follow one prompt');
+  assert.equal(s.events[0].title, 'Finished Learn: Some like it hot');
   assert.equal(s.events[0].when, 'Last week');
   assert.equal(s.events[1].title, 'Cleared Level 0: Basics');
   assert.equal(s.events[2].title, 'Finished Log for Level 0'); // a step with no title of its own

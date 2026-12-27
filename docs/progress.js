@@ -15,6 +15,7 @@
 window.ZETA_PROGRESS = {
   name: "Vireakpanha",
   done: [
+    { level: 0, step: "learn", date: "2026-12-27" },
   ],
   topics: {
   },

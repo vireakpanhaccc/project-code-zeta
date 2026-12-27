@@ -102,7 +102,7 @@ test('Home renders demo progress', () => {
   assert.match(html, /Apprentice/);
   assert.match(html, /380<\/span> \/ 900/);
   assert.match(html, /0 of 4 tasks/);
-  assert.match(html, /Finished Learn: Follow one prompt/);
+  assert.match(html, /Finished Learn: Some like it hot/);
   assert.match(html, /Locked · Opens after Level 1/);
   assert.match(html, /✦ <b>10% more curious<\/b> than those who stop at core/);
   assert.match(els.topbar.innerHTML, /Demo mode/);
