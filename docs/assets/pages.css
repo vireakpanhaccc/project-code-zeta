@@ -1,13 +1,13 @@
 /* Quest */
 .quest-intro { padding: clamp(20px, 3vw, 32px); }
 .quest-intro .xp { margin-top: auto; }
-.quest-meter { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.quest-rewards, .step-body, .progress-entry, .boss-details, .boss-actions, .win-summary { display: flex; flex-direction: column; }
+.quest-meter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.quest-rewards, .step-body, .boss-details, .boss-actions, .win-summary { display: flex; flex-direction: column; }
 .quest-rewards { gap: 10px; }
-.quest-rewards li, .step-after, .copy-row { display: flex; align-items: center; gap: 12px; }
+.quest-rewards li, .step-after { display: flex; align-items: center; gap: 12px; }
 .quest-rewards li:first-child strong { font: 700 22px/1.2 var(--font-head); }
 .quest-steps, .win-rewards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 24px; }
-.step-card { padding: 0; gap: 0; min-width: 0; }
+.step-card { padding: 0; gap: 0; min-width: 0; scroll-margin-top: 16px; }
 .step-card.dashed { box-shadow: none; }
 .step-card[aria-current="step"] { box-shadow: 8px 8px 0 var(--line); }
 .step-strip { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-bottom: 3px solid var(--line); border-radius: 12px 12px 0 0; }
@@ -17,14 +17,16 @@
 .step-body > .btn:last-child { margin-top: auto; }
 .log-prompts { margin: 0; padding-left: 20px; }
 .log-prompts li + li { margin-top: 6px; }
-.progress-entry { gap: 10px; margin-top: auto; }
-.copy-row { flex-wrap: wrap; }
-.progress-entry .code, .save-win .code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.step-body .rm-topic.is-saved { cursor: default; text-decoration: none; }
+.finish { scroll-margin-top: 16px; }
+.finish > h3 { margin-bottom: 14px; }
+.save-win .code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .boss-card { flex-flow: row wrap; align-items: center; gap: 20px 28px; }
 .boss-icon { transform: rotate(-4deg); box-shadow: 4px 4px 0 var(--line); }
 .boss-details { flex: 2 1 320px; min-width: 0; gap: 8px; }
 .boss-actions { flex: 1 1 230px; min-width: 0; gap: 8px; align-items: flex-start; }
 .boss-actions > .btn { width: 100%; }
+.boss-actions > .finish { width: 100%; }
 
 /* Level cleared */
 .preview-banner { flex-flow: row wrap; align-items: center; padding: 10px 16px; }

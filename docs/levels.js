@@ -3,7 +3,8 @@
 // Each level has four steps: learn (its core topics, plus an interactive page),
 // build (your own project), log (a write-up in LOG.md) and boss (a 5-question quiz
 // plus a build check). XP per step unless a step sets its own: learn 80, build 120,
-// log 40, boss 60.
+// log 40, boss 60. Learn is done when all its core topics are, not after one lesson.
+// build.guide: a written guide in the repo, linked from the Quest page.
 // Levels 1 to 9 grow one app, on a subject you pick.
 // topics: the boxes on the roadmap. core() is needed before moving on, extra() can wait.
 // requires: the level that must be cleared first (null = open from the start).
@@ -17,6 +18,7 @@
     shell: ["The Missing Semester (MIT)", "https://missing.csail.mit.edu/"],
     gitLesson: ["The Git lesson on this site", "learn/00-git.html"],
     proGit: ["Pro Git book", "https://git-scm.com/book/en/v2"],
+    myCommits: ["Your commits on GitHub", "https://github.com/vireakpanhaccc/project-code-zeta/commits/main"],
     python: ["The Python tutorial", "https://docs.python.org/3/tutorial/"],
     venv: ["Python docs: venv", "https://docs.python.org/3/library/venv.html"],
     http: ["MDN: HTTP overview", "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview"],
@@ -145,18 +147,18 @@
       tagline: "Command line, Git, Python and APIs",
       goal: "Run code, save it with Git and call an API.",
       requires: null, branch: "Code", badge: "Git Going",
-      learn: { title: "How Git moves your work", desc: "Work through the core topics, starting with the Git lesson.", page: "learn/00-git.html" },
+      learn: { title: "How Git moves your work", desc: "Guess where each Git command takes your work.", page: "learn/00-git.html" },
       build: {
         title: "A small API, pushed to GitHub",
         desc: "Your first service. You write the code; ask for hints.",
-        folder: "levels/00-setup",
+        folder: "levels/00-setup", guide: "levels/00-setup/README.md",
         tasks: ["Make a virtual environment", "Write an API with two routes in FastAPI", "Try it in your browser at /docs", "Push it to GitHub with no keys or secrets in it"]
       },
       boss: { name: "The Merge Conflict", check: "Your API answers in the browser, and the code is on GitHub" },
       topics: [
         core("basics.role", "What an AI engineer does", "Builds products on top of models that already exist: connects them to data and tools, tests them and keeps them running.", "You can explain the job to a friend in two sentences.", R.aiEngineer),
         core("basics.cli", "Command line", "Typing commands to move around folders, run programs and install things.", "You can make a folder, move into it, list its files and run a script without the mouse.", R.shell),
-        core("basics.git", "Git and GitHub", "Git saves snapshots of your work; GitHub keeps a copy online.", "You can add, commit and push a change, then find it on GitHub.", R.gitLesson, R.proGit),
+        core("basics.git", "Git and GitHub", "Git saves snapshots of your work; GitHub keeps a copy online.", "You can add, commit and push a change, then find it on GitHub.", R.gitLesson, R.myCommits, R.proGit),
         core("basics.python", "Python", "The language most AI tools use: variables, loops, functions, files and errors.", "You can write a script that reads a file and copes when the file is missing.", R.python),
         core("basics.venv", "Virtual environments and packages", "A separate set of installed packages for each project, so projects don't break each other.", "You can create one, install from requirements.txt and say where the packages went.", R.venv),
         core("basics.api", "APIs, HTTP and JSON", "How programs ask each other for things over the web, and the text format they usually answer in.", "You can send a request, read the status code and pick a value out of the JSON.", R.http, R.json),

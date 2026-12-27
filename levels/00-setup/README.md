@@ -4,17 +4,13 @@
 
 ## Learn
 
-Work through the core topics of Level 0 on the [roadmap](https://vireakpanhaccc.github.io/project-code-zeta/map.html). Tap a topic to see what it is, when it's done and what to read.
+Level 0 has 7 core topics. The [Quest page](https://vireakpanhaccc.github.io/project-code-zeta/quest.html?level=0) gives you one at a time: open it, learn it, tick it, and it shows you the next one.
 
-- Start with the interactive page: [How Git moves your work](https://vireakpanhaccc.github.io/project-code-zeta/learn/00-git.html). You can also open `docs/learn/00-git.html` from this repo in a browser.
+- One of the 7 has an interactive page: [How Git moves your work](https://vireakpanhaccc.github.io/project-code-zeta/learn/00-git.html). It finishes the Git topic, not the whole Learn step.
 - The idea: you change files, `git add` picks what goes into the next snapshot, `git commit` saves the snapshot on your Mac, and `git push` sends it to GitHub.
 - GitHub Pages turns the `docs/` folder into the website at https://vireakpanhaccc.github.io/project-code-zeta/
 
-When you finish Learn, add a line to the `done` list in `docs/progress.js`. It also marks Level 0's core topics done. Use the date you finished in place of the example date, and record each step this way as you finish it.
-
-```js
-{ level: 0, step: "learn", date: "2026-12-14" },
-```
+**Save it:** when all 7 are ticked, the Quest page gives you one line, with today's date, to paste into `done` in `docs/progress.js`. Every step ends this way: tick everything, then save it with one line.
 
 ## Build: a small API, pushed to GitHub (you write it)
 
@@ -48,15 +44,15 @@ When you finish Learn, add a line to the `done` list in `docs/progress.js`. It a
   git push
   ```
 
-When you finish Build, add a `"build"` line for Level 0 to `done` in `docs/progress.js` with your finish date.
+**Save it:** tick the Build tasks on the Quest page, and it gives you the line for Build.
 
 ## Clear the level
 
 With Learn and Build recorded, finish these steps in order.
 
-1. [ ] Write your first entry in `LOG.md`, in your own words. Then add a dated `"log"` line for Level 0 to `done` in `docs/progress.js`.
+1. [ ] Write your first entry in `LOG.md`, in your own words. Then save the Log step from the Quest page.
 2. [ ] Ask Claude "Zeta: boss battle level 0". Answer five questions, one at a time. To beat the boss, get at least four right, show your API answering in the browser and show the code on GitHub.
-3. [ ] Once you beat the boss, add the dated `"boss"` line for Level 0 to `done`, then commit and push.
+3. [ ] Once you beat the boss, save that step from the Quest page too, then commit and push.
 4. [ ] Open the [live roadmap](https://vireakpanhaccc.github.io/project-code-zeta/map.html) and check that Level 0 is green. Pages can take a minute to update.
 
 ## Cleared when

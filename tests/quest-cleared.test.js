@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runPage, tagProblems } = require('./helpers');
 
-function render(page, search = '') {
-  const { els } = runPage('assets/' + page + '.js', { page: page + '.html', search });
+function render(page, search = '', options = {}) {
+  const { els } = runPage('assets/' + page + '.js', { page: page + '.html', search, ...options });
   for (const html of [els.topbar.innerHTML, els.main.innerHTML, els.footer.outerHTML]) {
     assert.deepEqual(tagProblems(html), [], page + search);
     assert.doesNotMatch(html, /undefined|NaN|\[object /);
@@ -12,21 +12,22 @@ function render(page, search = '') {
   return els.main.innerHTML;
 }
 
-test('fresh quest starts at Level 0 with the Learn page and a dated progress entry', () => {
+test('fresh quest starts at Level 0: the topics to tick, the lesson as one of them, and nothing to save yet', () => {
   const html = render('quest');
   assert.match(html, /Level 0 · Code branch/);
   assert.match(html, /<h1[^>]*>Basics<\/h1>/);
-  assert.match(html, /Step 1 of 3/);
+  assert.match(html, /Step 1 of 4: Learn/);
+  assert.match(html, /7 topics to learn/);
   assert.match(html, /href="learn\/00-git.html"/);
   assert.match(html, /levels\/00-setup/);
   assert.match(html, /After Learn/);
   assert.match(html, /What surprised you\?/);
-  // the Learn step lists the core topics
-  assert.match(html, /To do: <\/span>What an AI engineer does/);
-  assert.match(html, /href="map\.html\?level=0">See each topic on the roadmap/);
-  const today = new Date();
-  const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(n => String(n).padStart(2, '0')).join('-');
-  assert.ok(html.includes('{ level: 0, step: &quot;learn&quot;, date: &quot;' + date + '&quot; },'));
+  // the Learn step lists the core topics, each opening on the roadmap; the lesson belongs to one
+  assert.match(html, /href="map\.html\?level=0&amp;topic=basics\.role">.*To do: <\/span>What an AI engineer does<\/span><span class="now-tag">Next/);
+  assert.equal((html.match(/class="lesson-tag"/g) || []).length, 1);
+  assert.match(html, /To do: <\/span>Git and GitHub<\/span><span class="lesson-tag">Lesson/);
+  assert.match(html, /Tick all 7, and this card gives you one line that saves the step/);
+  assert.doesNotMatch(html, /save-lines|step: &quot;/);
   assert.match(html, /aria-disabled="true"/);
 });
 
@@ -38,9 +39,10 @@ test('demo quest shows the remaining reward, Build task ticks and a locked boss'
   assert.doesNotMatch(html, /\+300 XP/);
   const current = html.match(/<li[^>]+aria-current="step">([\s\S]*?)<\/div><\/li>/)[1];
   assert.match(current, /2 · Build <span class="now-tag">Now/);
-  assert.match(current, /To do: <\/span>Pick your app&#39;s subject/);
+  assert.match(current, /role="checkbox" aria-checked="false" data-task="0">.*Pick your app&#39;s subject/);
   assert.match(current, /Build folder<br><code>app<\/code>/);
-  assert.match(current, /level: 1, step: &quot;build&quot;/);
+  assert.match(current, /Tick all 4, and this card gives you one line/);
+  assert.doesNotMatch(current, /step: &quot;build&quot;/);
   assert.match(html, /After Build/);
   assert.match(html, /5 questions, pass with 4/);
   assert.match(html, /remembers what you said two messages ago/);
@@ -53,7 +55,7 @@ test('a locked spin-off names the level it needs and has no progress entry', () 
   assert.match(html, /Spin-off · Code branch/);
   assert.match(html, /Web Development/);
   assert.match(html, /Opens after Level 0/);
-  assert.doesNotMatch(html, /aria-current="step"|id="copy-line"/);
+  assert.doesNotMatch(html, /aria-current="step"|data-copy|Do this next|Tick all/);
 });
 
 test('unknown level keys lead back to the skill map', () => {

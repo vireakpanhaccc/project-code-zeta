@@ -1,10 +1,11 @@
-/* Home: rank, current quest, skill radar, badges, weekly streak, recent XP, up next. */
+/* Home: what to do now, rank, skill radar, badges, weekly streak, recent XP, up next. */
 (function () {
   'use strict';
   var Z = ZetaUI.init('home');
   var C = ZetaCore;
   var S = Z.state, esc = Z.esc, icon = Z.icon, link = Z.link, fmt = C.fmt;
   var L = S.current;
+  var now = ZetaGuide.next(L);
   var main = document.getElementById('main');
 
   function lvName(lv) { return C.levelName(lv); }
@@ -33,7 +34,7 @@
       cls = 'lime'; ic = 'check'; box = 'surf'; sub = 'Done · +' + st.xp + ' XP';
     } else if (st.state === 'now') {
       cls = 'surf is-now'; ic = STEP_ICON[k]; box = 'inset';
-      sub = (st.tasks.length ? st.tasksDone + ' of ' + st.tasks.length + ' tasks · ' : '') + '+' + st.xp + ' XP';
+      sub = (now.total ? ZetaGuide.countText(now) + ' · ' : '') + '+' + st.xp + ' XP';
       extra = ' <span class="now-tag">Now</span>';
     } else {
       cls = 'locked'; ic = 'lock'; box = 'inset'; sub = 'After ' + prev + ' · +' + st.xp + ' XP';
@@ -56,9 +57,8 @@
       '<div class="card-head"><span class="tag">Current quest</span><span class="chip lime">' + fmt(L.xpTotal) + ' XP total</span></div>' +
       '<div><h2 id="quest-h" class="h2-lg">' + esc(lvName(L)) + ' · ' + esc(L.title) + '</h2>' +
       '<p class="lead" style="margin-top:8px">' + esc(L.tagline) + '</p></div>' +
-      '<ol class="list steps" aria-label="Quest steps">' + tiles + '</ol>' +
-      '<div class="actions"><a class="btn btn-lg accent" href="' + esc(link('quest.html', { level: L.key })) + '">' +
-      (L.xpEarned ? 'Continue quest' : 'Start quest') + icon('arrow', 20, 3) + '</a>' +
+      ZetaGuide.box(now) + '<ol class="list steps" aria-label="Quest steps">' + tiles + '</ol>' +
+      '<div class="actions"><a class="link" href="' + esc(link('quest.html', { level: L.key })) + '">See the whole quest</a>' +
       '<a class="link" href="' + esc(link('map.html', { level: L.key })) + '">See it on the roadmap</a></div></section>';
   }
 

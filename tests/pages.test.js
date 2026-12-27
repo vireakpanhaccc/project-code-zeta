@@ -43,7 +43,7 @@ test('every local src and href in the HTML files points to a real file', () => {
 });
 
 test('page scripts named in the HTML files load in the right order', () => {
-  const shared = ['levels.js', 'progress.js', 'demo-progress.js', 'assets/zeta-core.js', 'assets/zeta-ui.js'];
+  const shared = ['levels.js', 'progress.js', 'demo-progress.js', 'assets/zeta-core.js', 'assets/zeta-ui.js', 'assets/guide.js'];
   for (const name of ['index.html', 'map.html', 'quest.html', 'cleared.html']) {
     const f = path.join(DOCS, name);
     assert.ok(fs.existsSync(f), `${name} is missing`);
@@ -86,7 +86,8 @@ test('every page and both top bars use the logo', () => {
 test('Home renders real progress (a fresh start)', () => {
   const { els, html } = rendered('assets/home.js');
   assert.match(html, /Level 0 is waiting\./);
-  assert.match(html, /Start quest/);
+  assert.match(html, /Do this next · Learn.*What an AI engineer does.*0 of 7 topics done/);
+  assert.match(html, /class="btn btn-lg accent" href="map\.html\?level=0&amp;topic=basics\.role">Open this topic/);
   assert.match(html, /300 XP total/);
   assert.match(html, /No XP yet/);
   assert.match(html, /0 of 14/);
@@ -98,7 +99,8 @@ test('Home renders real progress (a fresh start)', () => {
 test('Home renders demo progress', () => {
   const { els, html } = rendered('assets/home.js', { search: '?demo' });
   assert.match(html, /Level 1 is waiting\./);
-  assert.match(html, /Continue quest/);
+  assert.match(html, /Do this next · Build.*Pick your app&#39;s subject.*0 of 4 tasks done/);
+  assert.match(html, /href="quest\.html\?level=1&amp;demo=1#step-build">See the tasks/);
   assert.match(html, /Apprentice/);
   assert.match(html, /380<\/span> \/ 900/);
   assert.match(html, /0 of 4 tasks/);
@@ -162,7 +164,7 @@ test('Roadmap: tapping a level opens and closes it; Open all and Close all work'
   for (const key of ['0', '5', 'W', 'M']) assert.doesNotMatch(els['level-' + key].className, /is-expanded/);
 });
 
-test('Roadmap: tapping a topic opens its panel; Mark done saves it and gives the progress.js line', () => {
+test('Roadmap: tapping a topic opens its panel; Mark done keeps it on this device and leads to the next topic', () => {
   const storage = {};
   const { els } = rendered('assets/map.js', { page: 'map.html', storage });
   const click = els.main.listeners.click;
@@ -180,8 +182,10 @@ test('Roadmap: tapping a topic opens its panel; Mark done saves it and gives the
   const date = JSON.parse(storage['zeta-topics'])['llm.tokens'];
   assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
   const line = '&quot;llm.tokens&quot;: &quot;' + date + '&quot;,';
-  assert.ok(els.sheet.innerHTML.includes(line), 'the panel shows the line to paste');
-  assert.ok(els['rm-pending'].innerHTML.includes(line));
+  assert.ok(!els.sheet.innerHTML.includes(line), 'no code to paste after every single topic');
+  assert.match(els.sheet.innerHTML, /Done · 1 of 8 core topics.*data-topic="llm\.what">Next: What an LLM is/);
+  assert.ok(els['rm-pending'].innerHTML.includes(line), 'the line is there for who wants it');
+  assert.match(els['rm-pending'].innerHTML, /<details><summary[^>]*>Save it now anyway/); // folded away
   assert.match(els['rm-pending'].innerHTML, /1 tick is only on this device/);
   assert.match(els['rm-pending'].innerHTML, /edit\/main\/docs\/progress\.js/);
   assert.equal(els['rm-total'].textContent, 1);

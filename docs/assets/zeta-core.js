@@ -97,7 +97,7 @@
         tasks: k === 'learn' || k === 'build' ? (def.tasks || []).slice() : [],
         taskDone: null,
         prompts: k === 'log' ? (def.prompts || DEFAULT_PROMPTS).slice() : [],
-        page: def.page || null, folder: def.folder || null,
+        page: def.page || null, folder: def.folder || null, guide: def.guide || null,
         done: false, date: null, ms: NaN, tasksDone: 0, state: 'locked'
       };
       lv.xpTotal += xp;

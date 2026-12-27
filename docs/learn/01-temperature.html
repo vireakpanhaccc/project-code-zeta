@@ -367,7 +367,7 @@
     start = -1;
     setHeat(1);
     another(s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : "");
-    note('This model, <a href="https://huggingface.co/SimpleStories/SimpleStories-V2-1.25M" target="_blank" rel="noopener">SimpleStories</a>, is tiny: 1.2 million numbers. Big ones have billions, but pick their words in the same way. In your own code, many models let you set the temperature. Claude\'s newest ones don\'t: leave it out there, or you get an error. Next: <a href="../map.html?level=1">the Level 1 topics</a>.', true);
+    note('This model, <a href="https://huggingface.co/SimpleStories/SimpleStories-V2-1.25M" target="_blank" rel="noopener">SimpleStories</a>, is tiny: 1.2 million numbers. Big ones have billions, but pick their words in the same way. In your own code, many models let you set the temperature. Claude\'s newest ones don\'t: leave it out there, or you get an error. Next: <a href="../map.html?level=1&amp;topic=llm.temperature">tick it and see what’s next</a>.', true);
   }
   // Put this text on the plate: typed by hand, or a start to go back to.
   function put(text, ms = 350) {

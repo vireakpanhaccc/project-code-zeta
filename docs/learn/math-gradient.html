@@ -441,7 +441,7 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
   function note(inFree) {
     $("note").innerHTML = "The height is the average squared miss, worked out live from real data: 32 penguins (Horst, Hill and Gorman) and bike rides in Washington DC (Fanaee-T and Gama, CC BY 4.0). ";
     if (inFree) {
-      $("note").insertAdjacentHTML("beforeend", 'In code, one step is: <b>number = number − learning rate × slope</b>. With billions of numbers nobody can draw the hill, and big models seem to get stuck less than this one. Next: <a href="../map.html?level=M">the Model Training topics</a>.');
+      $("note").insertAdjacentHTML("beforeend", 'In code, one step is: <b>number = number − learning rate × slope</b>. With billions of numbers nobody can draw the hill, and big models seem to get stuck less than this one. Next: <a href="../map.html?level=M&amp;topic=math.gradient">tick it and see what’s next</a>.');
     } else {
       const skip = button("Skip to free play", "", free);
       skip.className = "reset";

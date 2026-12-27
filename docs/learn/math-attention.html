@@ -367,7 +367,7 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
   function note(text, inFree) {
     $("note").innerHTML = text + " ";
     if (inFree) {
-      $("note").insertAdjacentHTML("beforeend", 'Now try drawing it from memory: words, looks and a tower. Next: <a href="../map.html?level=M">the Model Training topics</a>.');
+      $("note").insertAdjacentHTML("beforeend", 'Now try drawing it from memory: words, looks and a tower. Next: <a href="../map.html?level=M&amp;topic=math.attention">tick it and see what’s next</a>.');
     } else {
       const skip = button("Skip to free play", "", free);
       skip.className = "reset";

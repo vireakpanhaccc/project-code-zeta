@@ -350,7 +350,7 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
     $("play").hidden = false;
     numbers("", "grid2");
     nextPose(s.total === ROUNDS.length ? `<b>${s.right} of ${s.total} right.</b> ` : "");
-    note('Now try it on paper: draw a square, make up a 2×2 matrix, and predict where its corners land. Next: <a href="../map.html?level=M">the Model Training topics</a>.', true);
+    note('Now try it on paper: draw a square, make up a 2×2 matrix, and predict where its corners land. Next: <a href="../map.html?level=M&amp;topic=math.vectors">tick it and see what’s next</a>.', true);
   }
   function nextPose(before = "") {
     pose = (pose + 1) % (POSES.length + 1);

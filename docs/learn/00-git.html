@@ -25,10 +25,11 @@
   .item.pop { animation: chip-pop .4s ease; }
   @keyframes chip-pop { from { transform: scale(.5); opacity: 0; } }
   .item.site-building { border-style: dashed; }
-  .item.site-cleared { background: #111; color: #FFF6E5; }
+  .item.site-live { background: #111; color: #FFF6E5; }
   .more { font-size: 12px; font-weight: 600; color: var(--fg-muted); }
 
   .keys .btn.git { font: 700 13px var(--font-mono); }
+  .lesson-next { align-self: stretch; min-height: 44px; }
 
   .lesson .term { padding: 10px 12px; border: 3px solid var(--line); border-radius: 12px; }
   .term-lines { max-height: 180px; overflow: auto; font: 500 12.5px/1.6 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
@@ -60,7 +61,7 @@
         <span class="score">Guesses right: <strong id="score">0 / 0</strong><button type="button" class="reset" id="reset">Start over</button></span>
       </div>
       <h1>How Git moves your work</h1>
-      <p class="lesson-intro">Pretend you beat the Level 0 boss. Get it live.</p>
+      <p class="lesson-intro">Practice: get a page live. Nothing real changes.</p>
     </div>
 
     <ol class="flow">
@@ -73,10 +74,11 @@
 
     <div class="lesson-side">
     <section class="card surf controls" aria-label="Your commands">
-      <p class="feedback" id="feedback" aria-live="polite">Start by editing <b>docs/progress.js</b>.</p>
+      <p class="feedback" id="feedback" aria-live="polite">Start by editing <b>docs/index.html</b>.</p>
+      <a class="btn lime lesson-next" id="next" href="../map.html?level=0&amp;topic=basics.git" hidden>Tick Git and see what’s next →</a>
       <div id="commands">
         <div class="keys two">
-          <button type="button" class="btn surf" data-edit="docs/progress.js">Edit docs/progress.js</button>
+          <button type="button" class="btn surf" data-edit="docs/index.html">Edit docs/index.html</button>
           <button type="button" class="btn surf" data-edit="LOG.md">Edit LOG.md</button>
         </div>
         <div class="keys three">
@@ -96,8 +98,8 @@
       <div class="term-lines" id="term"></div>
     </section>
 
-    <p class="small">When the live site says <b>Cleared</b>, you know the whole path. Then do it for real with the
-      <a href="https://github.com/vireakpanhaccc/project-code-zeta/tree/main/levels/00-setup">Level 0 checklist</a>.</p>
+    <p class="small">This lesson is one topic of Level 0: <b>Git and GitHub</b>. The other topics are on the
+      <a href="../map.html?level=0">roadmap</a>.</p>
     </div>
   </main>
 </div>
@@ -147,8 +149,8 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
     fill("it-remote", remote, "");
     $("it-site").replaceChildren(
       s.site === "building" ? el("span", "item site-building", "Rebuilding…")
-        : s.site === "cleared" ? el("span", "item site-cleared" + (s.pop.has("site") ? " pop" : ""), "Level 0: Cleared ✓")
-        : el("span", "item", "Level 0: Now")
+        : s.site === "live" ? el("span", "item site-live" + (s.pop.has("site") ? " pop" : ""), "New page ✓")
+        : el("span", "item", "Old page")
     );
     $("score").textContent = `${s.right} / ${s.total}`;
     s.pop.clear();
@@ -200,7 +202,7 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
       text: "git commit",
       answer: () => (s.staged.length ? "Commits on your Mac" : "Nothing happens"),
       run() {
-        const msg = !s.staged.length ? "Save my work" : s.staged.includes("docs/progress.js") ? "Clear Level 0" : "Add log entry";
+        const msg = !s.staged.length ? "Save my work" : s.staged.includes("docs/index.html") ? "New page" : "Add log entry";
         term([["cmd", `$ git commit -m "${msg}"`]]);
         if (!s.staged.length) {
           term([["warn", s.working.length ? 'no changes added to commit (use "git add")' : "nothing to commit, working tree clean"]]);
@@ -229,24 +231,25 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
         s.remote.push(...pushed);
         s.local = [];
         term([["out", "To github.com/vireakpanhaccc/project-code-zeta.git"], ["out", `   ${before}..${pushed[pushed.length - 1].id}  main -> main`]]);
-        if (s.site !== "cleared" && pushed.some(c => c.files.includes("docs/progress.js"))) {
+        if (s.site !== "live" && pushed.some(c => c.files.includes("docs/index.html"))) {
           s.site = "building";
           clearTimeout(s.timer);
           const seqAtPush = s.seq + 1; // answer() bumps seq right after this returns
           s.timer = setTimeout(() => {
-            s.site = "cleared";
+            s.site = "live";
             s.pop.add("site");
             draw();
             flash("st-site");
             term([["note", "GitHub Pages: site rebuilt from docs/"]]);
+            $("next").hidden = false;
             // Only replace the message if the learner hasn't done anything since the push.
             if (s.seq === seqAtPush) {
-              say('<span class="verdict ok">Done</span> The site rebuilt from <code>docs/</code>, so Level 0 is cleared. That\'s the whole path.');
+              say('<span class="verdict ok">Done</span> The new page is live. That\'s the whole path: edit, add, commit, push.');
             }
           }, 2200);
           return "<code>git push</code> uploaded your commits to GitHub. They changed <code>docs/</code>, so GitHub Pages is rebuilding the site…";
         }
-        return "<code>git push</code> uploads your new commits to GitHub. The site only changes when a commit touches a file in <code>docs/</code>, like <code>docs/progress.js</code>.";
+        return "<code>git push</code> uploads your new commits to GitHub. The site only changes when a commit touches a file in <code>docs/</code>, like <code>docs/index.html</code>.";
       }
     }
   };
@@ -308,7 +311,8 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
     $("ask").hidden = true;
     $("feedback").hidden = false;
     $("commands").hidden = false;
-    say("Start by editing <b>docs/progress.js</b>.");
+    $("next").hidden = true;
+    say("Start by editing <b>docs/index.html</b>.");
     draw();
   });
 

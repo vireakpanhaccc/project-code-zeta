@@ -350,7 +350,7 @@ if (window.ZetaUI && ZetaUI.lessonBar) ZetaUI.lessonBar("../");
   function note(inFree) {
     $("note").innerHTML = `The scores are real, from the model ${DATA.model}. The map squeezes ${DATA.numbers} numbers into 3, so distances are only roughly right. `;
     if (inFree) {
-      $("note").insertAdjacentHTML("beforeend", 'Next: <a href="../map.html?level=4">the Level 4 topics</a>.');
+      $("note").insertAdjacentHTML("beforeend", 'Next: <a href="../map.html?level=4&amp;topic=embed.what">tick it and see what’s next</a>.');
     } else {
       const skip = button("Skip to free play", "", free);
       skip.className = "reset";

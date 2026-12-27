@@ -1,10 +1,11 @@
 /* Roadmap: seasons of levels down one path. Tap a level to open its core and extra
-   topics, tap a topic for what it is and when it's done. Ticks are kept on this
-   device until you add the line to progress.js. */
+   topics, tap a topic for what it is and when it's done. Tick it, and the panel
+   offers the next one. Ticks are kept on this device; one line in progress.js
+   saves a level's core topics together, once they are all ticked. */
 (function () {
   'use strict';
   var Z = ZetaUI.init('map');
-  var C = ZetaCore;
+  var C = ZetaCore, G = ZetaGuide;
   var S = Z.state, esc = Z.esc, icon = Z.icon, link = Z.link;
   var main = document.getElementById('main');
   var ticks = Z.demo ? {} : ZetaUI.loadTicks(); // demo ticks are never saved
@@ -26,11 +27,15 @@
     lv.topics.forEach(function (t) { byTopic[t.id] = { lv: lv, t: t }; ids.push(t.id); });
   });
 
-  // ?level=2 (from Home and Quest) opens the map at that level, otherwise at where you are
-  var want = Z.param('level');
-  var wanted = want !== null && S.byKey[want] ? S.byKey[want] : null;
+  // ?level=2 opens the map at that level, ?topic=basics.git opens that topic's panel,
+  // otherwise it opens at where you are
+  var want = Z.param('level'), asked = Z.param('topic');
+  var askedTopic = asked !== null && byTopic[asked] ? byTopic[asked] : null;
+  var wanted = askedTopic ? askedTopic.lv : want !== null && S.byKey[want] ? S.byKey[want] : null;
   var open = Object.create(null);
   if (wanted || S.current) open[(wanted || S.current).key] = true;
+
+  var showing = null; // the topic whose panel is open
 
   function todayIso() { var n = new Date(); return C.isoDay(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())); }
 
@@ -58,11 +63,17 @@
     return text;
   }
 
-  function topicClass(t) { return 'rm-topic ' + (t.done ? 'lime' : 'surf') + (t.optional ? ' is-optional' : ''); }
+  function upNext() { return G.next(S.current); }
+  function isNext(t) { var n = upNext(); return !!(n && n.item && n.item.topic === t); }
+
+  function topicClass(t) {
+    return 'rm-topic ' + (t.done ? 'lime' : isNext(t) ? 'accent' : 'surf') + (t.optional ? ' is-optional' : '');
+  }
 
   function topicBody(t) {
     return '<span class="rm-mark" aria-hidden="true">' + (t.done ? icon('check', 16, 4) : t.optional ? '○' : '★') + '</span>' +
-      '<span class="rm-tname">' + esc(t.title) + '</span>' + (t.done ? '<span class="sr"> (done)</span>' : '');
+      '<span class="rm-tname">' + esc(t.title) + '</span>' + (t.done ? '<span class="sr"> (done)</span>' : '') +
+      (G.hasLesson(t) ? '<span class="lesson-tag">Lesson</span>' : '') + (isNext(t) ? '<span class="now-tag">Next</span>' : '');
   }
 
   function group(lv, optional) {
@@ -84,7 +95,6 @@
     var dot = lv.state === 'cleared' ? icon('check', 22, 3.5) : lv.bonus ? icon('star', 22) : esc(C.levelLabel(lv));
     var kicker = lv.bonus && lv.requiresLevel ? 'Spin-off · after ' + C.levelName(lv.requiresLevel)
       : C.levelName(lv) + ' · ' + lv.branch;
-    var lesson = lv.steps.learn.page ? '<a class="link" href="' + esc(link(lv.steps.learn.page)) + '">Open the lesson</a>' : '';
     return '<li class="' + levelClass(lv) + '" id="level-' + esc(lv.key) + '">' +
       '<div class="rm-card">' + (lv.current ? '<span class="rm-here">You are here</span>' : '') +
       '<button type="button" class="rm-head ' + LOOK[lv.state] + '" data-level="' + esc(lv.key) + '" aria-expanded="' +
@@ -96,8 +106,8 @@
       '<span class="rm-curio" id="curio-' + esc(lv.key) + '">' + esc(extraText(lv)) + '</span></span>' +
       '<span class="rm-chevron" aria-hidden="true">' + icon('chevron', 20, 3) + '</span></button></div>' +
       '<div class="rm-open" id="open-' + esc(lv.key) + '">' +
-      '<div class="rm-info"><p>' + esc(lv.goal) + '</p><p class="rm-links">' + lesson +
-      '<a class="link" href="' + esc(link('quest.html', { level: lv.key })) + '">Open the quest</a></p></div>' +
+      '<div class="rm-info"><p>' + esc(lv.goal) + '</p>' +
+      '<a class="link" href="' + esc(link('quest.html', { level: lv.key })) + '">Open the quest</a></div>' +
       group(lv, false) + group(lv, true) + '</div></li>';
   }
 
@@ -110,6 +120,16 @@
       return (season ? '<li class="rm-season"><span class="tag">' + esc(season.label) + '</span><h2 class="h2-lg">' +
         esc(season.title) + '</h2></li>' : '') + levelItem(lv);
     }).join('');
+  }
+
+  function nextLine() {
+    var n = upNext();
+    if (!n) return '';
+    var href = n.item && n.item.topic ? link('map.html', { level: n.level.key, topic: n.item.topic.id })
+      : G.questLink(n);
+    var name = n.level.steps[n.step].name;
+    return '<a class="btn accent" href="' + esc(href) + '">' + esc(n.ready ? 'Save your ' + name + ' step' : 'Next: ' + (n.item ? n.item.title : name)) +
+      icon('arrow', 18, 3) + '</a>';
   }
 
   function totals() {
@@ -128,61 +148,84 @@
   // ---------- ticks that are not in progress.js yet ----------
   function progressLine(t) { return '"' + t.id + '": "' + t.date + '",'; }
 
-  function copyRow(sourceId, statusId) {
-    return '<div class="actions"><button type="button" class="btn surf" data-copy="' + sourceId + '" data-status="' + statusId + '">' +
-      icon('copy', 16) + 'Copy</button>' +
-      '<a class="link" href="' + esc((window.ZETA_REPO || '') + '/edit/main/docs/progress.js') + '">Edit progress.js on GitHub</a>' +
-      '<span class="small" id="' + statusId + '" role="status"></span></div>';
-  }
-
   function pendingHtml() {
-    var pending = ids.filter(function (id) { return byTopic[id].t.done && !byTopic[id].t.saved; });
+    var n = upNext();
+    var pending = ids.filter(function (id) {
+      var found = byTopic[id];
+      return found.t.done && !found.t.saved &&
+        !(n && n.ready && found.lv === n.level && !found.t.optional); // "Save your Learn step" covers these
+    });
     if (!pending.length) return '';
     if (Z.demo) return '<p class="demo-note">' + icon('star', 18) + '<span>Demo mode: ticks here aren’t saved.</span></p>';
-    return '<section class="card accent rm-save" aria-labelledby="save-h"><h2 id="save-h" class="h2">' +
-      (pending.length === 1 ? '1 tick is' : pending.length + ' ticks are') + ' only on this device</h2>' +
-      '<p>To keep your record on GitHub, paste these inside <code>topics</code> in <code>docs/progress.js</code>, then commit.</p>' +
-      '<pre class="code"><code id="save-lines">' + esc(pending.map(function (id) { return progressLine(byTopic[id].t); }).join('\n')) +
-      '</code></pre>' + copyRow('save-lines', 'save-status') + '</section>';
+    var one = pending.length === 1;
+    var extras = pending.filter(function (id) { return byTopic[id].t.optional; }).length;
+    return '<section class="rm-save small" aria-label="Ticks on this device"><p><b>' +
+      (one ? '1 tick is' : pending.length + ' ticks are') + ' only on this device.</b> ' +
+      (extras < pending.length ? 'That’s fine: when all of a level’s core topics are ticked, one line saves them together. ' : '') +
+      (extras ? 'Extra topics need a line of their own.' : '') + '</p>' +
+      '<details><summary class="link">Save ' + (one ? 'it' : 'them') + ' now anyway</summary>' +
+      G.saveBox('topics', pending.map(function (id) { return progressLine(byTopic[id].t); }), one ? 'Tick 1 topic' : 'Tick ' + pending.length + ' topics') +
+      '</details></section>';
   }
 
   // ---------- the topic panel ----------
   function section(title, html) { return '<div class="rm-sec"><h3 class="kicker">' + title + '</h3>' + html + '</div>'; }
 
   function reading(list) {
+    list = list.filter(function (r) { return !G.isLesson(r); }); // a lesson has its own button
     if (!list.length) return '';
     return section('Read', '<ul class="list rm-read">' + list.map(function (r) {
-      var outside = /^https:\/\//.test(r[1]);
-      return '<li><a class="link" href="' + esc(outside ? r[1] : link(r[1])) + '"' +
-        (outside ? ' target="_blank" rel="noopener"' : '') + '>' + esc(r[0]) + '</a></li>';
+      return '<li><a class="link" href="' + esc(r[1]) + '" target="_blank" rel="noopener">' + esc(r[0]) + '</a></li>';
     }).join('') + '</ul>');
   }
 
-  function topicPanel(lv, t, notStored) {
-    var action = t.saved ? '<p class="rm-saved">' + icon('check', 20, 3.5) + 'Recorded in progress.js</p>'
-      : '<button type="button" class="btn btn-lg ' + (t.done ? 'surf' : 'accent') + '" data-mark="' + esc(t.id) + '">' +
-        (t.done ? 'Not done after all' : icon('check', 18, 3.5) + 'Mark done') + '</button>';
-    var keep = '';
-    if (t.done && !t.saved && !Z.demo) {
-      keep = '<div class="rm-sec"><p class="small">' + (notStored ? 'This browser can’t save ticks, so it will be gone after a reload. '
-        : 'Saved on this device. ') + 'To show it on GitHub, add this inside <code>topics</code> in <code>docs/progress.js</code>:</p>' +
-        '<pre class="code"><code id="topic-line">' + esc(progressLine(t)) + '</code></pre>' + copyRow('topic-line', 'topic-status') + '</div>';
+  function lessonButton(t) {
+    return t.read.filter(G.isLesson).map(function (r) {
+      return '<a class="btn surf" href="' + esc(link(r[1])) + '">' + icon('book') + 'Open the lesson</a>';
+    }).join('');
+  }
+
+  // under a topic: tick it, and then the next one (or, after the last one, how to save them all)
+  function doneArea(lv, t, notStored) {
+    if (!t.done) {
+      return '<div class="actions"><button type="button" class="btn btn-lg accent" data-mark="' + esc(t.id) + '">' +
+        icon('check', 18, 3.5) + 'Mark done</button></div>';
     }
+    var core = lv.topics.filter(function (x) { return !x.optional; });
+    var left = core.filter(function (x) { return !x.done; });
+    var go = left.length ? '<button type="button" class="btn btn-lg accent" data-topic="' + esc(left[0].id) + '">Next: ' + esc(left[0].title) + icon('arrow', 20, 3) + '</button>'
+      : lv.unlocked && !lv.steps.learn.done ? '<a class="btn btn-lg accent" href="' + esc(G.questLink(G.next(lv))) + '">Save your Learn step' + icon('arrow', 20, 3) + '</a>' : '';
+    return '<p class="rm-saved">' + icon('check', 20, 3.5) + (t.saved ? 'Recorded in progress.js' : 'Done') + ' · ' +
+      (left.length ? (core.length - left.length) + ' of ' + core.length : 'all ' + core.length) + ' core topics</p>' +
+      (notStored ? '<p class="small">This browser can’t save ticks, so it will be gone after a reload.</p>' : '') +
+      '<div class="actions">' + go + (t.saved ? '' : '<button type="button" class="link rm-undo" data-mark="' + esc(t.id) + '">Not done after all</button>') + '</div>';
+  }
+
+  function topicPanel(lv, t, notStored) {
     return '<div class="rm-sheet-head"><span class="tag">' + esc(C.levelName(lv) + ' · ' + (t.optional ? 'Extra' : 'Core')) + '</span>' +
       '<button type="button" class="icon-btn surf" data-close aria-label="Close">' + icon('close', 20, 3) + '</button></div>' +
       '<h2 id="sheet-h" class="h2">' + esc(t.title) + '</h2>' +
       (t.about ? '<p>' + esc(t.about) + '</p>' : '') +
       (t.doneWhen ? section('Done when', '<p>' + esc(t.doneWhen) + '</p>') : '') +
-      reading(t.read) +
-      (t.done && (t.optional || lv.bonus) ? praise() : '') +
-      '<div class="actions">' + action + '<a class="link" href="' + esc(link('quest.html', { level: lv.key })) + '">Open the quest</a></div>' + keep;
+      lessonButton(t) + reading(t.read) +
+      '<p class="small">Want it explained? Ask Claude <b>“Zeta: teach me ' + esc(t.title) + '”</b>.</p>' +
+      (t.done && (t.optional || lv.bonus) ? praise() : '') + doneArea(lv, t, notStored);
   }
 
   function panel() { return document.getElementById('sheet'); }
 
-  function show(html) {
+  // the address follows the open topic, so Back from a lesson returns to it
+  function setAddress(query) {
+    try { history.replaceState(null, '', link('map.html', query)); } catch (e) { /* not allowed here: the page still works */ }
+    ZetaUI.refreshDemoExit();
+  }
+
+  function show(found, notStored) {
     var box = panel();
-    box.innerHTML = '<div class="rm-sheet-in">' + html + '</div>';
+    box.innerHTML = '<div class="rm-sheet-in">' + topicPanel(found.lv, found.t, notStored) + '</div>';
+    box.scrollTop = 0;
+    showing = found;
+    setAddress({ level: found.lv.key, topic: found.t.id });
     if (box.open) return;
     if (box.showModal) box.showModal(); else box.setAttribute('open', '');
     box.open = true;
@@ -192,6 +235,11 @@
     var box = panel();
     if (box.close) box.close(); else if (box.removeAttribute) box.removeAttribute('open');
     box.open = false;
+    hidden();
+  }
+  function hidden() { // also after Esc, which closes the panel without us
+    if (showing) setAddress({ level: showing.lv.key });
+    showing = null;
   }
 
   // ---------- ticking ----------
@@ -205,34 +253,28 @@
     var stored = Z.demo || ZetaUI.saveTicks(ticks);
 
     lv.topicsDone = lv.topics.filter(function (x) { return !x.optional && x.done; }).length;
-    var box = main.querySelector('[data-topic="' + id + '"]');
-    if (box) { box.className = topicClass(t); box.innerHTML = topicBody(t); }
+    lv.topics.forEach(function (x) { // "Next" may have moved to another topic
+      var box = main.querySelector('[data-topic="' + x.id + '"]');
+      if (box) { box.className = topicClass(x); box.innerHTML = topicBody(x); }
+    });
+    document.getElementById('rm-next').innerHTML = nextLine();
     document.getElementById('count-' + lv.key).textContent = countText(lv);
     document.getElementById('curio-' + lv.key).textContent = extraText(lv);
     document.getElementById('rm-curio').innerHTML = curiosityCard();
     document.getElementById('rm-total').textContent = totals().done;
     document.getElementById('rm-pending').innerHTML = pendingHtml();
 
-    show(topicPanel(lv, t, !stored));
-    var again = panel().querySelector('[data-mark]');
+    show(found, !stored);
+    var again = panel().querySelector('.btn-lg') || panel().querySelector('[data-mark]');
     if (again && again.focus) again.focus();
-  }
-
-  function copy(sourceId, statusId) {
-    var text = document.getElementById(sourceId).textContent;
-    var status = document.getElementById(statusId);
-    var failed = function () { status.textContent = 'Select the line and copy it yourself.'; };
-    try {
-      navigator.clipboard.writeText(text).then(function () { status.textContent = 'Copied'; }, failed);
-    } catch (e) { failed(); }
   }
 
   // ---------- page ----------
   var sum = totals();
   main.innerHTML =
     '<div class="page-head"><div><h1 class="h1">Roadmap</h1>' +
-    '<p class="lead muted" style="margin-top:10px">Tap a level to open it, then tap a topic. ★ Core comes first; ○ extra can wait.</p>' +
-    (S.current ? '<a class="link" href="#level-' + esc(S.current.key) + '">Jump to where you are</a>' : '') + '</div>' +
+    '<p class="lead muted" style="margin-top:10px">Tap a topic, learn it, tick it. ★ Core comes first; ○ extra can wait.</p>' +
+    '<div class="rm-next" id="rm-next">' + nextLine() + '</div></div>' +
     '<div class="rm-stats"><div class="stat surf"><span class="stat-main"><span class="num" id="rm-total">' + sum.done + '</span>' +
     '<span style="font-size:15px;font-weight:600">of ' + sum.total + ' core topics done</span></span>' +
     '<span class="tiny muted">' + S.counts.mainCleared + ' of ' + S.counts.mainTotal + ' levels cleared</span></div>' +
@@ -257,14 +299,17 @@
     var source = hit.getAttribute('data-copy');
     if (hit.getAttribute('data-close') !== null) hide();
     else if (marked !== null) mark(marked);
-    else if (source !== null) copy(source, hit.getAttribute('data-status'));
+    else if (source !== null) G.copy(source, hit.getAttribute('data-status'));
     else if (all !== null) order.forEach(function (lv) { setOpen(lv, all === 'open'); });
-    else if (topic !== null && byTopic[topic]) show(topicPanel(byTopic[topic].lv, byTopic[topic].t));
+    else if (topic !== null && byTopic[topic]) show(byTopic[topic]);
     else if (level !== null && S.byKey[level]) setOpen(S.byKey[level], !open[level]);
   });
+
+  panel().addEventListener('close', hidden);
 
   if (wanted) {
     var spot = document.getElementById('level-' + wanted.key);
     if (spot.scrollIntoView) spot.scrollIntoView();
   }
+  if (askedTopic) show(askedTopic);
 })();
