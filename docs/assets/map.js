@@ -185,6 +185,16 @@
     }).join('');
   }
 
+  // An everyday example (examples.js), closed until you ask for it. It stays open or closed
+  // from one topic to the next.
+  var examples = window.ZETA_EXAMPLES || {}, exampleOpen = false;
+  function example(t) {
+    if (!examples[t.id]) return '';
+    return '<details class="rm-example" data-example' + (exampleOpen ? ' open' : '') + '><summary>' + icon('cup', 22) +
+      '<span class="if-closed">Show me an example</span><span class="if-open">Hide the example</span>' +
+      icon('chevron', 20, 3) + '</summary><p>' + examples[t.id] + '</p></details>';
+  }
+
   // under a topic: tick it, and then the next one (or, after the last one, how to save them all)
   function doneArea(lv, t, notStored) {
     if (!t.done) {
@@ -206,9 +216,9 @@
       '<button type="button" class="icon-btn surf" data-close aria-label="Close">' + icon('close', 20, 3) + '</button></div>' +
       '<h2 id="sheet-h" class="h2">' + esc(t.title) + '</h2>' +
       (t.about ? '<p>' + esc(t.about) + '</p>' : '') +
+      '<div class="rm-help">' + example(t) + '<p class="small">Want more? Ask Claude <b>“Zeta: teach me ' + esc(t.title) + '”</b>.</p></div>' +
       (t.doneWhen ? section('Done when', '<p>' + esc(t.doneWhen) + '</p>') : '') +
       lessonButton(t) + reading(t.read) +
-      '<p class="small">Want it explained? Ask Claude <b>“Zeta: teach me ' + esc(t.title) + '”</b>.</p>' +
       (t.done && (t.optional || lv.bonus) ? praise() : '') + doneArea(lv, t, notStored);
   }
 
@@ -306,6 +316,9 @@
   });
 
   panel().addEventListener('close', hidden);
+  panel().addEventListener('toggle', function (ev) { // it doesn't bubble, so listen on the way down
+    if (ev.target.hasAttribute('data-example')) exampleOpen = ev.target.open;
+  }, true);
 
   if (wanted) {
     var spot = document.getElementById('level-' + wanted.key);

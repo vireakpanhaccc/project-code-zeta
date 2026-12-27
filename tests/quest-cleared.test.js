@@ -12,7 +12,7 @@ function render(page, search = '', options = {}) {
   return els.main.innerHTML;
 }
 
-test('fresh quest starts at Level 0: the topics to tick, the lesson as one of them, and nothing to save yet', () => {
+test('fresh quest starts at Level 0: the topics to tick, two of them with a lesson, and nothing to save yet', () => {
   const html = render('quest');
   assert.match(html, /Level 0 · Code branch/);
   assert.match(html, /<h1[^>]*>Basics<\/h1>/);
@@ -22,9 +22,9 @@ test('fresh quest starts at Level 0: the topics to tick, the lesson as one of th
   assert.match(html, /levels\/00-setup/);
   assert.match(html, /After Learn/);
   assert.match(html, /What surprised you\?/);
-  // the Learn step lists the core topics, each opening on the roadmap; the lesson belongs to one
-  assert.match(html, /href="map\.html\?level=0&amp;topic=basics\.role">.*To do: <\/span>What an AI engineer does<\/span><span class="now-tag">Next/);
-  assert.equal((html.match(/class="lesson-tag"/g) || []).length, 1);
+  // the Learn step lists the core topics, each opening on the roadmap; a lesson belongs to one of them
+  assert.match(html, /href="map\.html\?level=0&amp;topic=basics\.role">.*To do: <\/span>What an AI engineer does<\/span><span class="lesson-tag">Lesson<\/span><span class="now-tag">Next/);
+  assert.equal((html.match(/class="lesson-tag"/g) || []).length, 2);
   assert.match(html, /To do: <\/span>Git and GitHub<\/span><span class="lesson-tag">Lesson/);
   assert.match(html, /Tick all 7, and this card gives you one line that saves the step/);
   assert.doesNotMatch(html, /save-lines|step: &quot;/);

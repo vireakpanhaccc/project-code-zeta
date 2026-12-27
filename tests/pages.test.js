@@ -45,12 +45,12 @@ test('every local src and href in the HTML files points to a real file', () => {
 
 test('page scripts named in the HTML files load in the right order', () => {
   const shared = ['levels.js', 'progress.js', 'demo-progress.js', 'assets/zeta-core.js', 'assets/zeta-ui.js', 'assets/guide.js'];
-  for (const name of ['index.html', 'map.html', 'quest.html', 'cleared.html']) {
+  const own = { 'index.html': ['assets/home.js'], 'map.html': ['examples.js', 'assets/map.js'], 'quest.html': ['assets/quest.js'], 'cleared.html': ['assets/cleared.js'] };
+  for (const name of Object.keys(own)) {
     const f = path.join(DOCS, name);
     assert.ok(fs.existsSync(f), `${name} is missing`);
     const srcs = [...fs.readFileSync(f, 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1].split('?')[0]);
-    assert.deepEqual(srcs.slice(0, shared.length), shared, name);
-    assert.equal(srcs.length, shared.length + 1, `${name} should load one page script after the shared ones`);
+    assert.deepEqual(srcs, [...shared, ...own[name]], name);
   }
 });
 

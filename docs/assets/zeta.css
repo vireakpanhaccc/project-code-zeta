@@ -263,6 +263,16 @@ svg { flex: none; }
 .rm-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .rm-sec { display: flex; flex-direction: column; gap: 6px; }
 .rm-read .link { min-height: 40px; }
+.rm-help { display: flex; flex-direction: column; gap: 10px; }
+.rm-example { border: 3px solid var(--line); border-radius: 12px; box-shadow: 4px 4px 0 var(--line); overflow: hidden; }
+.rm-example > summary { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 12px; background: var(--blue); color: #111; font-weight: 700; -webkit-tap-highlight-color: transparent; }
+.rm-example > summary:focus-visible { outline: 3px solid #111; outline-offset: -7px; border-radius: 12px; }
+.rm-example > summary svg:last-child { margin-left: auto; transition: transform .15s ease; }
+.rm-example[open] > summary { margin: 0; border-bottom: 3px solid var(--line); }
+.rm-example[open] > summary svg:last-child { transform: rotate(180deg); }
+.rm-example[open] .if-closed, .rm-example:not([open]) .if-open { display: none; }
+.rm-example > p { padding: 12px 14px 14px; background: var(--c-inset); text-wrap: pretty; }
+.rm-example code { font: 700 .88em var(--font-mono); overflow-wrap: anywhere; }
 .rm-saved { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .rm-undo { padding: 0; background: none; border: 0; cursor: pointer; }
 .rm-next { margin-top: 16px; }

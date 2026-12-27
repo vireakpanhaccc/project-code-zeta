@@ -38,6 +38,7 @@ Each level has core topics (before moving on) and extra ones (when needed), all 
 docs/             the website (GitHub Pages): Home, Roadmap, Quest and Level cleared pages
 docs/learn/       the interactive Learn pages
 docs/levels.js    the seasons and levels: steps, XP, core and extra topics, bosses
+docs/examples.js  an everyday example for each topic, shown on the roadmap
 docs/progress.js  my finished steps and topics, with dates; XP, rank, streak and badges come from it
 tests/            checks for the site: node --test tests/*.test.js
 tools/            scripts that make data for the lessons, and stamp.js: run it after changing a style or script in docs/

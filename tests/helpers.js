@@ -55,6 +55,7 @@ function runPage(script, options = {}) {
   ctx.window = ctx;
   vm.createContext(ctx);
   const files = ['levels.js', 'progress.js', 'demo-progress.js', 'assets/zeta-core.js', 'assets/zeta-ui.js', 'assets/guide.js'];
+  if (script === 'assets/map.js') files.push('examples.js');
   for (const f of files) {
     vm.runInContext(fs.readFileSync(path.join(DOCS, f), 'utf8'), ctx, { filename: f });
   }

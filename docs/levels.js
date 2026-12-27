@@ -14,6 +14,7 @@
 (function () {
   // reading links, each used by one or more topics
   var R = {
+    roleLesson: ["Some assembly required on this site", "learn/00-ai-engineer.html"],
     aiEngineer: ["roadmap.sh: AI Engineer", "https://roadmap.sh/ai-engineer"],
     shell: ["The Missing Semester (MIT)", "https://missing.csail.mit.edu/"],
     gitLesson: ["The Git lesson on this site", "learn/00-git.html"],
@@ -156,7 +157,7 @@
       },
       boss: { name: "The Merge Conflict", check: "Your API answers in the browser, and the code is on GitHub" },
       topics: [
-        core("basics.role", "What an AI engineer does", "Builds products on top of models that already exist: connects them to data and tools, tests them and keeps them running.", "You can explain the job to a friend in two sentences.", R.aiEngineer),
+        core("basics.role", "What an AI engineer does", "Builds products on top of models that already exist: connects them to data and tools, tests them and keeps them running.", "You can explain the job to a friend in two sentences.", R.roleLesson, R.aiEngineer),
         core("basics.cli", "Command line", "Typing commands to move around folders, run programs and install things.", "You can make a folder, move into it, list its files and run a script without the mouse.", R.shell),
         core("basics.git", "Git and GitHub", "Git saves snapshots of your work; GitHub keeps a copy online.", "You can add, commit and push a change, then find it on GitHub.", R.gitLesson, R.myCommits, R.proGit),
         core("basics.python", "Python", "The language most AI tools use: variables, loops, functions, files and errors.", "You can write a script that reads a file and copes when the file is missing.", R.python),

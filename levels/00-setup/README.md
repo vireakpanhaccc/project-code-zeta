@@ -6,8 +6,8 @@
 
 Level 0 has 7 core topics. The [Quest page](https://vireakpanhaccc.github.io/project-code-zeta/quest.html?level=0) gives you one at a time: open it, learn it, tick it, and it shows you the next one.
 
-- One of the 7 has an interactive page: [How Git moves your work](https://vireakpanhaccc.github.io/project-code-zeta/learn/00-git.html). It finishes the Git topic, not the whole Learn step.
-- The idea: you change files, `git add` picks what goes into the next snapshot, `git commit` saves the snapshot on your Mac, and `git push` sends it to GitHub.
+- Two of the 7 have an interactive page: [Some assembly required](https://vireakpanhaccc.github.io/project-code-zeta/learn/00-ai-engineer.html), about what an AI engineer does, and [How Git moves your work](https://vireakpanhaccc.github.io/project-code-zeta/learn/00-git.html). Each one covers its own topic, not the whole Learn step.
+- The idea behind Git: you change files, `git add` picks what goes into the next snapshot, `git commit` saves the snapshot on your Mac, and `git push` sends it to GitHub.
 - GitHub Pages turns the `docs/` folder into the website at https://vireakpanhaccc.github.io/project-code-zeta/
 
 **Save it:** when all 7 are ticked, the Quest page gives you one line, with today's date, to paste into `done` in `docs/progress.js`. Every step ends this way: tick everything, then save it with one line.
